@@ -1,7 +1,8 @@
 {
    "assets": {
       "models": {
-         "QuarryScan": "Models/laz_mesh.obj"
+         "QuarryScan": "Models/laz_mesh.obj",
+         "mushroom skibidi": "Models/animated_model.glb"
       },
       "textures": {}
    },
@@ -9,7 +10,7 @@
       {
          "id": "Player",
          "position": [0, 1.7, 3],
-         "freeFlyController": { "movementSpeed": 3, "sprintMultiplier": 3, "mouseSensitivity": 0.0025 }
+         "freeFlyController": { "movementSpeed": 3, "sprintMultiplier": 5, "mouseSensitivity": 0.0025 }
       },
       {
          "id": "PlayerCamera",
@@ -19,6 +20,11 @@
       {
          "id": "QuarryScan",
          "model": "QuarryScan"
+      },
+      {
+         "id": "mushroom",
+         "model": "mushroom skibidi",
+         "scale": [5,5,5]
       }
    ],
    "activeCamera": "PlayerCamera"
