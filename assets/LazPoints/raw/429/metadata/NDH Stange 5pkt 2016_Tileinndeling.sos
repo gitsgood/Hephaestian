@@ -1,0 +1,100 @@
+.HODE
+! lagret av exp2sosi versjon 3.2 rev. 2015-09-02
+..TEGNSETT UTF-8
+..TRANSPAR
+...KOORDSYS 22
+...ENHET 0.01
+...ORIGO-NØ 6743399 608800
+..OMRÅDE
+...MIN-NØ 6743398 608799
+...MAX-NØ 6744601 610401
+..SOSI-VERSJON  4.1
+..SOSI-NIVÅ     4		!Flateformat er 2
+..EIER "Geovekst"
+!
+!
+!---------------------------------------------------
+!Egenskaper som ikke er definert i global sosidef.txt eller [DEF HODE]
+.DEF
+..KARTSERIE D10.2
+.DEF
+..SHAPE_LENG D19.2
+.DEF
+..SHAPE_AREA D19.2
+!---------------------------------------------------
+!
+!
+! Shape fil nr. 1:  E:\gamp_workspace\RUN8504320_workspace\temp\scratch\shp_konvert_hwcxf5.shp
+.KURVE 1:
+..OBJTYPE SOSI_Objekt
+..NØ
+100 0 ...KP 1
+..NØ
+60100 0
+60100 80000
+100 80000
+100 0 ...KP 1
+.FLATE 2:
+..OBJTYPE Kartblad
+..KARTSERIE 1000
+..KARTID 32-1-517-154-07
+..SHAPE_LENG 2800.0
+..SHAPE_AREA 479999.98
+..REF :1
+..NØ
+30100 40000
+.KURVE 3:
+..OBJTYPE SOSI_Objekt
+..NØ
+60100 0 ...KP 1
+..NØ
+120100 0
+120100 80000
+60100 80000
+60100 0 ...KP 1
+.FLATE 4:
+..OBJTYPE Kartblad
+..KARTSERIE 1000
+..KARTID 32-1-517-155-00
+..SHAPE_LENG 2800.0
+..SHAPE_AREA 479999.98
+..REF :3
+..NØ
+90100 40000
+.KURVE 5:
+..OBJTYPE SOSI_Objekt
+..NØ
+100 80000 ...KP 1
+..NØ
+60100 80000
+60100 160000
+100 160000
+100 80000 ...KP 1
+.FLATE 6:
+..OBJTYPE Kartblad
+..KARTSERIE 1000
+..KARTID 32-1-517-154-17
+..SHAPE_LENG 2800.0
+..SHAPE_AREA 479999.98
+..REF :5
+..NØ
+30100 120000
+.KURVE 7:
+..OBJTYPE SOSI_Objekt
+..NØ
+60100 80000 ...KP 1
+..NØ
+120100 80000
+120100 160000
+60100 160000
+60100 80000 ...KP 1
+.FLATE 8:
+..OBJTYPE Kartblad
+..KARTSERIE 1000
+..KARTID 32-1-517-155-10
+..SHAPE_LENG 2800.0
+..SHAPE_AREA 479999.98
+..REF :7
+..NØ
+90100 120000
+.SLUTT

@@ -1,0 +1,42 @@
+.HODE
+! lagret av exp2sosi versjon 3.2 rev. 2015-09-02
+..TEGNSETT UTF-8
+..TRANSPAR
+...KOORDSYS 22
+...ENHET 0.01
+...ORIGO-NØ 6743708 609374
+..OMRÅDE
+...MIN-NØ 6743707 609373
+...MAX-NØ 6744089 609753
+..SOSI-VERSJON  4.1
+..SOSI-NIVÅ     4		!Flateformat er 2
+..EIER "Geovekst"
+!
+!
+!---------------------------------------------------
+!Egenskaper som ikke er definert i global sosidef.txt eller [DEF HODE]
+.DEF
+..SHAPE_LENG D19.2
+.DEF
+..SHAPE_AREA D19.2
+!---------------------------------------------------
+!
+!
+! Shape fil nr. 1:  E:\gamp_workspace\RUN8504320_workspace\temp\scratch\shp_konvert_govxgq.shp
+.KURVE 1:
+..OBJTYPE SOSI_Objekt
+..NØ
+23657 37761 ...KP 1
+..NØ
+35 14772
+14361 51
+37983 23040
+23657 37761 ...KP 1
+.FLATE 2:
+..OBJTYPE Kartblad
+..SHAPE_LENG 1070.05
+..SHAPE_AREA 67705.96
+..REF :1
+..NØ
+19009 18906
+.SLUTT
