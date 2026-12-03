@@ -93,11 +93,14 @@ public:
 
 	/**
 	 * @brief A point cloud from tools/LazConverter (JSON), loaded on first use, as a model of one mesh whose vertices are
-	 * the points (z up, moved to the origin in double precision: see PointCloud.h), coloured by height.
+	 * the points (z up, moved to the origin in double precision: see PointCloud.h).
+	 *
+	 * The colours are part of the vertices, so each colouring of the same file is its own mesh (loaded once each).
 	 * @param PointCloudRelativePath Relative to the assets folder (see resolveAssetPath).
+	 * @param Colouring What the colours show.
 	 * @return The point cloud, or std::nullopt (and logged) if the file couldn't be loaded.
 	 */
-	[[nodiscard]] std::optional<LoadedPointCloud> getOrLoadPointCloud(const std::filesystem::path& PointCloudRelativePath);
+	[[nodiscard]] std::optional<LoadedPointCloud> getOrLoadPointCloud(const std::filesystem::path& PointCloudRelativePath, PointCloudColouring Colouring = PointCloudColouring::Height);
 
 	/**
 	 * @brief A sound file (.mp3, .wav, .flac, .ogg), loaded on first use.
@@ -141,7 +144,7 @@ private:
 	std::array<std::optional<std::uint32_t>, static_cast<std::size_t>(PrimitiveShape::Count)> m_PrimitiveModelIdentifiers;	///< One per shape, once built
 	HashMap<std::string, std::shared_ptr<const SpriteSheet>> m_SpriteSheetsByAbsolutePath;	///< Sprite sheet cache
 	HashMap<std::string, std::shared_ptr<Audio::SoundAsset>> m_SoundsByAbsolutePath;		///< Sound cache
-	HashMap<std::string, LoadedPointCloud> m_PointCloudsByAbsolutePath;					///< Point cloud cache (their geometry stays, like models)
+	HashMap<std::string, LoadedPointCloud> m_PointCloudsByAbsolutePathAndColouring;		///< Point cloud cache, "<path>|<colouring>" (their geometry stays, like models)
 };
 
 }

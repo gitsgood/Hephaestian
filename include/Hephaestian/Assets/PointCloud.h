@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -24,6 +25,29 @@
 
 namespace Hephaestian::Assets
 {
+
+/**
+ * @brief What a point cloud's colours show. The names are what scene files use ("pointCloudColouring": "intensity").
+ */
+enum class PointCloudColouring : int
+{
+	Height = 0,	///< "height": low = dark green, middle = brown, high = pale (the relief)
+	Intensity,	///< "intensity": dark to white with the laser return's strength (what the ground is made of)
+	Count		///< How many colourings there are (not a colouring)
+};
+
+/**
+ * @brief Reads a colouring's scene file name.
+ * @param ColouringName "height" or "intensity".
+ * @return The colouring, or std::nullopt for anything else.
+ */
+[[nodiscard]] std::optional<PointCloudColouring> parsePointCloudColouringName(std::string_view ColouringName);
+/**
+ * @brief A colouring's scene file name.
+ * @param Colouring The colouring.
+ * @return "height" or "intensity".
+ */
+[[nodiscard]] std::string_view getPointCloudColouringName(PointCloudColouring Colouring);
 
 /**
  * @brief One point as tools/LazConverter writes it.

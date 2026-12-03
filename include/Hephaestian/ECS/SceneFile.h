@@ -30,7 +30,8 @@
  *     { "id": "Radio", "position": [3, 1, 0], "audio": { "sound": "Theme", "spatial": true,  <- in the world
  *       "minDistance": 2, "maxDistance": 25, "falloff": "linear" } },
  *     { "id": "Ears", "parent": "Player", "audioListener": {} },                            <- optional: the active camera otherwise
- *     { "id": "Terrain", "pointCloud": "Terrain", "rotationInDegrees": [-90, 0, 0] }        <- z up in the file, y up in the engine
+ *     { "id": "Terrain", "pointCloud": "Terrain", "rotationInDegrees": [-90, 0, 0] },       <- z up in the file, y up in the engine
+ *     { "id": "Ground", "pointCloud": "Terrain", "pointCloudColouring": "intensity" }       <- "height" (default) or "intensity"
  *   ],
  *   "activeCamera": "PlayerCamera"
  * }
@@ -166,6 +167,7 @@ struct SceneFileEntity
 	std::optional<std::string> m_ModelAssetName;		///< "model": a name in the asset table
 	std::optional<std::string> m_PrimitiveShapeName;	///< "primitive": "quad", "cube", "sphere" or "sprite"
 	std::optional<std::string> m_PointCloudAssetName;	///< "pointCloud": a name in the asset table, drawn as dots (z up: rotate by -90 around x)
+	std::optional<std::string> m_PointCloudColouringName;	///< "pointCloudColouring": "height" (default) or "intensity"
 	std::optional<std::string> m_TextureAssetName;		///< "texture": replaces the model's own textures
 	std::optional<bool> m_IsVisible;					///< "visible"
 
@@ -291,6 +293,7 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileEntity>
 		"model", &T::m_ModelAssetName,
 		"primitive", &T::m_PrimitiveShapeName,
 		"pointCloud", &T::m_PointCloudAssetName,
+		"pointCloudColouring", &T::m_PointCloudColouringName,
 		"texture", &T::m_TextureAssetName,
 		"visible", &T::m_IsVisible,
 		"camera", &T::m_Camera,

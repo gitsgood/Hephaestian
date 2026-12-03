@@ -193,18 +193,7 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 		}
 	}
 
-	HashMap<std::string, std::uint32_t> PointCloudModelIdentifiersByAssetName;
-	for (const auto& [PointCloudAssetName, PointCloudRelativePath] : m_SceneAssetTable.m_PointCloudPathsByName)
-	{
-		if (const std::optional<Assets::LoadedPointCloud> LoadedPointCloud = AssetLibraryToLoadFrom.getOrLoadPointCloud(PointCloudRelativePath))
-		{
-			PointCloudModelIdentifiersByAssetName.emplace(PointCloudAssetName, LoadedPointCloud->m_ModelIdentifier);
-		}
-		else
-		{
-			LOGW("Scene {}: point cloud '{}' ({}) couldn't be loaded, entities using it won't be drawn.", SceneFilePath.filename().string(), PointCloudAssetName, PointCloudRelativePath);
-		}
-	}
+	// (Point clouds are loaded by the entities using them: each entity picks its colouring, and every colouring is its own mesh)
 
 	// 2. ENTITIES: every entity and its components. Parents come after, so the file can list entities in any order.
 	HashMap<std::string, entt::entity> EntitiesBySceneIdentifier;
@@ -260,14 +249,33 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 		else if (EntityDescription.m_PointCloudAssetName.has_value())
 		{
 			SerializationRecord.m_PointCloudAssetName = EntityDescription.m_PointCloudAssetName.value();
-			if (const auto FoundPointCloud = PointCloudModelIdentifiersByAssetName.find(SerializationRecord.m_PointCloudAssetName); FoundPointCloud != PointCloudModelIdentifiersByAssetName.end())
+			SerializationRecord.m_PointCloudColouringName = EntityDescription.m_PointCloudColouringName.value_or("");
+
+			Assets::PointCloudColouring PointCloudColouring = Assets::PointCloudColouring::Height;
+			if (EntityDescription.m_PointCloudColouringName.has_value())
 			{
-				DrawnModelIdentifier = FoundPointCloud->second;
-				DrawnModelRenderFlags = Vulkanised::RenderInstanceFlags::c_DrawAsPoints | Vulkanised::RenderInstanceFlags::c_Unlit;	// Points have no normals to light
+				if (const std::optional<Assets::PointCloudColouring> ParsedColouring = Assets::parsePointCloudColouringName(EntityDescription.m_PointCloudColouringName.value()))
+				{
+					PointCloudColouring = ParsedColouring.value();
+				}
+				else
+				{
+					LOGW("Scene {}: entity '{}' asks for an unknown point cloud colouring '{}' (height or intensity): using height.", SceneFilePath.filename().string(), SceneIdentifier, EntityDescription.m_PointCloudColouringName.value());
+				}
 			}
-			else if (!m_SceneAssetTable.m_PointCloudPathsByName.contains(SerializationRecord.m_PointCloudAssetName))
+
+			if (const auto FoundPointCloudPath = m_SceneAssetTable.m_PointCloudPathsByName.find(SerializationRecord.m_PointCloudAssetName); FoundPointCloudPath == m_SceneAssetTable.m_PointCloudPathsByName.end())
 			{
 				LOGW("Scene {}: entity '{}' uses point cloud '{}', which isn't in the asset table.", SceneFilePath.filename().string(), SceneIdentifier, SerializationRecord.m_PointCloudAssetName);
+			}
+			else if (const std::optional<Assets::LoadedPointCloud> LoadedPointCloud = AssetLibraryToLoadFrom.getOrLoadPointCloud(FoundPointCloudPath->second, PointCloudColouring))
+			{
+				DrawnModelIdentifier = LoadedPointCloud->m_ModelIdentifier;
+				DrawnModelRenderFlags = Vulkanised::RenderInstanceFlags::c_DrawAsPoints | Vulkanised::RenderInstanceFlags::c_Unlit;	// Points have no normals to light
+			}
+			else
+			{
+				LOGW("Scene {}: point cloud '{}' ({}) couldn't be loaded, entity '{}' won't be drawn.", SceneFilePath.filename().string(), SerializationRecord.m_PointCloudAssetName, FoundPointCloudPath->second, SceneIdentifier);
 			}
 		}
 
@@ -552,6 +560,7 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 			if (!SerializationRecord->m_ModelAssetName.empty()) { EntityDescription.m_ModelAssetName = SerializationRecord->m_ModelAssetName; }
 			if (!SerializationRecord->m_PrimitiveShapeName.empty()) { EntityDescription.m_PrimitiveShapeName = SerializationRecord->m_PrimitiveShapeName; }
 			if (!SerializationRecord->m_PointCloudAssetName.empty()) { EntityDescription.m_PointCloudAssetName = SerializationRecord->m_PointCloudAssetName; }
+			if (!SerializationRecord->m_PointCloudColouringName.empty()) { EntityDescription.m_PointCloudColouringName = SerializationRecord->m_PointCloudColouringName; }
 			if (!SerializationRecord->m_TextureAssetName.empty()) { EntityDescription.m_TextureAssetName = SerializationRecord->m_TextureAssetName; }
 		}
 		else if (ModelRenderer != nullptr)

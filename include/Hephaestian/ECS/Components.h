@@ -107,6 +107,7 @@ struct SceneSerializationComponent
 	std::string m_ModelAssetName;		///< Name in the scene's asset table, or empty
 	std::string m_PrimitiveShapeName;	///< "quad", "cube", "sphere", or empty
 	std::string m_PointCloudAssetName;	///< Point cloud's name in the asset table, or empty
+	std::string m_PointCloudColouringName;	///< "height", "intensity", or empty (= the default, height)
 	std::string m_TextureAssetName;		///< Texture override's name in the asset table, or empty
 	std::string m_SpriteSheetAssetName;	///< Sprite sheet's name in the asset table, or empty
 	std::string m_SoundAssetName;		///< Audio source's sound name in the asset table, or empty

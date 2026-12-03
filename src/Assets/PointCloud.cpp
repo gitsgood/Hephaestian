@@ -5,6 +5,7 @@
 #include "Hephaestian/Assets/PointCloud.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -15,6 +16,29 @@
 
 namespace Hephaestian::Assets
 {
+
+namespace
+{
+	constexpr std::array<std::string_view, static_cast<std::size_t>(PointCloudColouring::Count)> c_PointCloudColouringNames{ "height", "intensity" };	///< Indexed by PointCloudColouring
+}
+
+std::optional<PointCloudColouring> parsePointCloudColouringName(std::string_view ColouringName)
+{
+	for (std::size_t CurrentColouringIndex{ 0 }; CurrentColouringIndex < c_PointCloudColouringNames.size(); ++CurrentColouringIndex)
+	{
+		if (c_PointCloudColouringNames[CurrentColouringIndex] == ColouringName)
+		{
+			return static_cast<PointCloudColouring>(CurrentColouringIndex);
+		}
+	}
+	return std::nullopt;
+}
+
+std::string_view getPointCloudColouringName(PointCloudColouring Colouring)
+{
+	const std::size_t ColouringIndex = static_cast<std::size_t>(Colouring);
+	return ColouringIndex < c_PointCloudColouringNames.size() ? c_PointCloudColouringNames[ColouringIndex] : std::string_view{ "unknown" };
+}
 
 std::optional<PointCloudFileContents> readPointCloudFile(const std::filesystem::path& PointCloudFilePath)
 {

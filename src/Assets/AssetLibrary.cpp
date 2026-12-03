@@ -235,11 +235,11 @@ std::uint32_t AssetLibrary::getOrCreatePrimitiveModel(PrimitiveShape Shape)
 	return CachedPrimitiveModel.value();
 }
 
-std::optional<LoadedPointCloud> AssetLibrary::getOrLoadPointCloud(const std::filesystem::path& PointCloudRelativePath)
+std::optional<LoadedPointCloud> AssetLibrary::getOrLoadPointCloud(const std::filesystem::path& PointCloudRelativePath, PointCloudColouring Colouring)
 {
 	const std::filesystem::path AbsolutePointCloudPath = convertToAbsoluteAssetPath(PointCloudRelativePath);
-	const std::string AbsolutePointCloudPathAsText = AbsolutePointCloudPath.generic_string();
-	if (const auto CachedPointCloud = m_PointCloudsByAbsolutePath.find(AbsolutePointCloudPathAsText); CachedPointCloud != m_PointCloudsByAbsolutePath.end())
+	const std::string PointCloudCacheKey = AbsolutePointCloudPath.generic_string() + "|" + std::string(getPointCloudColouringName(Colouring));
+	if (const auto CachedPointCloud = m_PointCloudsByAbsolutePathAndColouring.find(PointCloudCacheKey); CachedPointCloud != m_PointCloudsByAbsolutePathAndColouring.end())
 	{
 		return CachedPointCloud->second;
 	}
@@ -269,19 +269,54 @@ std::optional<LoadedPointCloud> AssetLibrary::getOrLoadPointCloud(const std::fil
 		NewPointCloud.m_LocalMaximumCorner = glm::max(NewPointCloud.m_LocalMaximumCorner, LocalPosition);
 	}
 
-	// 2. The vertices: coloured by height (low = dark green, middle = brown, high = pale), so the relief reads without lighting.
+	// 2. The vertices' colours, so the cloud reads without lighting:
+	//    - Height: low = dark green, middle = brown, high = pale (the relief)
+	//    - Intensity: dark to white with the laser return's strength (roads, grass, gravel...). The values only use a sliver of
+	//      0 to 1 (a raw 2 to 208 out of 65535 for the Hedmarken tile), so they're stretched over the cloud's own 1st to 99th
+	//      percentile: the few very bright returns don't push everything else into the dark.
 	//    One index per point: the point pipeline draws each index as a dot.
 	constexpr glm::vec3 c_LowColour{ 0.05f, 0.25f, 0.05f };
 	constexpr glm::vec3 c_MiddleColour{ 0.45f, 0.30f, 0.12f };
 	constexpr glm::vec3 c_HighColour{ 0.90f, 0.88f, 0.80f };
+	constexpr glm::vec3 c_WeakReturnColour{ 0.04f };
+	constexpr glm::vec3 c_StrongReturnColour{ 1.0f };
 	const double HeightRange = std::max(NewPointCloud.m_LocalMaximumCorner.z - NewPointCloud.m_LocalMinimumCorner.z, 1e-9);
+
+	double LowIntensity{ 0.0 };
+	double IntensityRange{ 1.0 };
+	if (Colouring == PointCloudColouring::Intensity)
+	{
+		std::vector<double> SortableIntensities;
+		SortableIntensities.reserve(NewPointCloud.m_PointCount);
+		for (const PointCloudFilePoint& CurrentFilePoint : PointCloudFile->m_Points)
+		{
+			SortableIntensities.push_back(CurrentFilePoint.m_Intensity);
+		}
+		const auto FirstPercentile = SortableIntensities.begin() + static_cast<std::ptrdiff_t>(SortableIntensities.size() / 100);
+		const auto NinetyNinthPercentile = SortableIntensities.begin() + static_cast<std::ptrdiff_t>(SortableIntensities.size() * 99 / 100);
+		std::nth_element(SortableIntensities.begin(), FirstPercentile, SortableIntensities.end());
+		LowIntensity = *FirstPercentile;
+		std::nth_element(FirstPercentile, NinetyNinthPercentile, SortableIntensities.end());
+		IntensityRange = std::max(*NinetyNinthPercentile - LowIntensity, 1e-12);
+	}
+
 	std::vector<Vulkanised::Vertex> PointVertices;
 	PointVertices.reserve(NewPointCloud.m_PointCount);
-	for (const glm::dvec3& LocalPosition : LocalPositions)
+	for (std::size_t CurrentPointIndex{ 0 }; CurrentPointIndex < LocalPositions.size(); ++CurrentPointIndex)
 	{
-		const float RelativeHeight = static_cast<float>((LocalPosition.z - NewPointCloud.m_LocalMinimumCorner.z) / HeightRange);
-		const glm::vec3 HeightColour = RelativeHeight < 0.5f ? glm::mix(c_LowColour, c_MiddleColour, RelativeHeight * 2.0f) : glm::mix(c_MiddleColour, c_HighColour, (RelativeHeight - 0.5f) * 2.0f);
-		PointVertices.push_back({ glm::vec3(LocalPosition), HeightColour, glm::vec2(0.0f), glm::vec3(0.0f, 0.0f, 1.0f) });
+		const glm::dvec3& LocalPosition = LocalPositions[CurrentPointIndex];
+		glm::vec3 PointColour{ 1.0f };
+		if (Colouring == PointCloudColouring::Intensity)
+		{
+			const float RelativeIntensity = static_cast<float>(std::clamp((PointCloudFile->m_Points[CurrentPointIndex].m_Intensity - LowIntensity) / IntensityRange, 0.0, 1.0));
+			PointColour = glm::mix(c_WeakReturnColour, c_StrongReturnColour, RelativeIntensity);
+		}
+		else
+		{
+			const float RelativeHeight = static_cast<float>((LocalPosition.z - NewPointCloud.m_LocalMinimumCorner.z) / HeightRange);
+			PointColour = RelativeHeight < 0.5f ? glm::mix(c_LowColour, c_MiddleColour, RelativeHeight * 2.0f) : glm::mix(c_MiddleColour, c_HighColour, (RelativeHeight - 0.5f) * 2.0f);
+		}
+		PointVertices.push_back({ glm::vec3(LocalPosition), PointColour, glm::vec2(0.0f), glm::vec3(0.0f, 0.0f, 1.0f) });
 	}
 	std::vector<std::uint32_t> PointIndices(PointVertices.size());
 	std::iota(PointIndices.begin(), PointIndices.end(), 0u);
@@ -292,10 +327,10 @@ std::optional<LoadedPointCloud> AssetLibrary::getOrLoadPointCloud(const std::fil
 
 	const double LoadTimeInMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - LoadStartTime).count();
 	const glm::dvec3 LocalSize = NewPointCloud.m_LocalMaximumCorner - NewPointCloud.m_LocalMinimumCorner;
-	LOG("Loaded point cloud {}: {} points, origin ({:.0f}, {:.0f}, {:.0f}), {:.1f} x {:.1f} x {:.1f} m ({:.0f} ms).", AbsolutePointCloudPath.filename().string(),
-		NewPointCloud.m_PointCount, NewPointCloud.m_OriginInFileCoordinates.x, NewPointCloud.m_OriginInFileCoordinates.y, NewPointCloud.m_OriginInFileCoordinates.z,
-		LocalSize.x, LocalSize.y, LocalSize.z, LoadTimeInMilliseconds);
-	m_PointCloudsByAbsolutePath.emplace(AbsolutePointCloudPathAsText, NewPointCloud);
+	LOG("Loaded point cloud {} coloured by {}: {} points, origin ({:.0f}, {:.0f}, {:.0f}), {:.1f} x {:.1f} x {:.1f} m ({:.0f} ms).", AbsolutePointCloudPath.filename().string(),
+		getPointCloudColouringName(Colouring), NewPointCloud.m_PointCount, NewPointCloud.m_OriginInFileCoordinates.x, NewPointCloud.m_OriginInFileCoordinates.y,
+		NewPointCloud.m_OriginInFileCoordinates.z, LocalSize.x, LocalSize.y, LocalSize.z, LoadTimeInMilliseconds);
+	m_PointCloudsByAbsolutePathAndColouring.emplace(PointCloudCacheKey, NewPointCloud);
 	return NewPointCloud;
 }
 
