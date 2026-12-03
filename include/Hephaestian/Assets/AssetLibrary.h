@@ -17,6 +17,7 @@
 #include <Vulkanised/VulkanRenderer.h>
 
 #include "Hephaestian/Assets/ModelImporter.h"
+#include "Hephaestian/Assets/PointCloud.h"
 #include "Hephaestian/Core/HashMap.h"
 #include "Hephaestian/Assets/SpriteSheet.h"
 #include "Hephaestian/Audio/AudioEngine.h"
@@ -91,6 +92,14 @@ public:
 	[[nodiscard]] std::uint32_t getOrCreatePrimitiveModel(PrimitiveShape Shape);
 
 	/**
+	 * @brief A point cloud from tools/LazConverter (JSON), loaded on first use, as a model of one mesh whose vertices are
+	 * the points (z up, moved to the origin in double precision: see PointCloud.h), coloured by height.
+	 * @param PointCloudRelativePath Relative to the assets folder (see resolveAssetPath).
+	 * @return The point cloud, or std::nullopt (and logged) if the file couldn't be loaded.
+	 */
+	[[nodiscard]] std::optional<LoadedPointCloud> getOrLoadPointCloud(const std::filesystem::path& PointCloudRelativePath);
+
+	/**
 	 * @brief A sound file (.mp3, .wav, .flac, .ogg), loaded on first use.
 	 *
 	 * Decoded whole if it's short, streamed while playing if it's long (see AudioEngine). Shared by everything playing it.
@@ -132,6 +141,7 @@ private:
 	std::array<std::optional<std::uint32_t>, static_cast<std::size_t>(PrimitiveShape::Count)> m_PrimitiveModelIdentifiers;	///< One per shape, once built
 	HashMap<std::string, std::shared_ptr<const SpriteSheet>> m_SpriteSheetsByAbsolutePath;	///< Sprite sheet cache
 	HashMap<std::string, std::shared_ptr<Audio::SoundAsset>> m_SoundsByAbsolutePath;		///< Sound cache
+	HashMap<std::string, LoadedPointCloud> m_PointCloudsByAbsolutePath;					///< Point cloud cache (their geometry stays, like models)
 };
 
 }

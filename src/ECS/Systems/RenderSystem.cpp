@@ -27,11 +27,12 @@ void buildRenderInstancesFromModelRenderers(const entt::registry& Registry, cons
 		const Vulkanised::ModelAsset& ModelToDraw = Renderer.getModelAsset(ModelRenderer.m_ModelIdentifier);
 		for (const Vulkanised::ModelSubmesh& CurrentSubmesh : ModelToDraw.m_Submeshes)
 		{
-			RenderInstancesToFill.push_back({
+			Vulkanised::RenderInstance& NewInstance = RenderInstancesToFill.emplace_back(Vulkanised::RenderInstance{
 				CurrentSubmesh.m_MeshIdentifier,
 				ModelRenderer.m_TextureOverrideIdentifier.value_or(CurrentSubmesh.m_TextureIdentifier),	// A texture override replaces every piece's own texture
 				WorldTransform.m_WorldTransformMatrix * CurrentSubmesh.m_LocalTransformRelativeToModelRoot
 			});
+			NewInstance.m_Flags = ModelRenderer.m_RenderFlags;
 		}
 	});
 }

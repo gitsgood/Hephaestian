@@ -79,6 +79,7 @@ set(SOURCES
     include/Hephaestian/ECS/SceneFile.h                         src/ECS/SceneSerialization.cpp
     include/Hephaestian/Assets/AssetLibrary.h                   src/Assets/AssetLibrary.cpp
     include/Hephaestian/Assets/SpriteSheet.h                    src/Assets/SpriteSheet.cpp
+    include/Hephaestian/Assets/PointCloud.h                     src/Assets/PointCloud.cpp
     include/Hephaestian/ECS/Systems/TransformHierarchySystem.h  src/ECS/Systems/TransformHierarchySystem.cpp
     include/Hephaestian/ECS/Systems/MovementSystems.h           src/ECS/Systems/MovementSystems.cpp
     include/Hephaestian/ECS/Systems/CameraSystem.h              src/ECS/Systems/CameraSystem.cpp
@@ -116,6 +117,44 @@ vulkanised_deploy_runtime_assets(${PROJECT_NAME}
         "${CMAKE_CURRENT_SOURCE_DIR}/HephaestianSettings.json"
 )
 # (Paths are resolved from the exe's own location, so the working directory you launch from no longer matters.)
+
+# LAZ POINT CLOUDS -> TERRAIN DATA
+# tools/LazConverter (Rust) turns every .laz under assets/LazPoints/raw into assets/LazPoints/Terrain/laz_json.json.
+# It only runs when a .laz file or the converter itself changed, and always before the assets are deployed.
+set(LAZ_INPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/LazPoints/raw")
+set(LAZ_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/LazPoints/Terrain")
+set(LAZ_CONVERTER_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tools/LazConverter")
+set(LAZ_TERRAIN_JSON_FILE "${LAZ_OUTPUT_DIRECTORY}/laz_json.json")    # Must match JSON_NAME in tools/LazConverter/src/constants.rs
+
+find_program(CARGO_EXECUTABLE cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" "$ENV{HOME}/.cargo/bin")
+file(GLOB_RECURSE LAZ_INPUT_FILES CONFIGURE_DEPENDS "${LAZ_INPUT_DIRECTORY}/*.laz")
+file(GLOB_RECURSE LAZ_CONVERTER_SOURCES CONFIGURE_DEPENDS "${LAZ_CONVERTER_DIRECTORY}/src/*.rs")
+list(APPEND LAZ_CONVERTER_SOURCES "${LAZ_CONVERTER_DIRECTORY}/Cargo.toml" "${LAZ_CONVERTER_DIRECTORY}/Cargo.lock")
+
+if(NOT CARGO_EXECUTABLE)
+    message(WARNING "cargo (Rust) wasn't found: the LAZ point clouds won't be converted, the existing ${LAZ_TERRAIN_JSON_FILE} (if any) is used as is.")
+elseif(NOT LAZ_INPUT_FILES)
+    # Without any input path the converter starts its interactive menu, which would hang the build waiting for input
+    message(WARNING "No .laz files in ${LAZ_INPUT_DIRECTORY}: skipping the point cloud conversion.")
+else()
+    add_custom_command(
+        OUTPUT "${LAZ_TERRAIN_JSON_FILE}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${LAZ_OUTPUT_DIRECTORY}"
+        # --release regardless of the engine's configuration (a debug Rust build is far slower on millions of points),
+        # and the Rust build files go in this build folder instead of tools/LazConverter/target
+        COMMAND "${CARGO_EXECUTABLE}" run --release --quiet
+                --manifest-path "${LAZ_CONVERTER_DIRECTORY}/Cargo.toml"
+                --target-dir "${CMAKE_BINARY_DIR}/LazConverter"
+                -- "${LAZ_INPUT_DIRECTORY}" --format json --output "${LAZ_OUTPUT_DIRECTORY}"
+        DEPENDS ${LAZ_INPUT_FILES} ${LAZ_CONVERTER_SOURCES}
+        COMMENT "Converting the LAZ point clouds into ${LAZ_TERRAIN_JSON_FILE}..."
+        VERBATIM
+    )
+    add_custom_target(${PROJECT_NAME}TerrainData DEPENDS "${LAZ_TERRAIN_JSON_FILE}")
+
+    # The deploy copies assets/ next to the exe, so the terrain has to be converted first
+    add_dependencies(${PROJECT_NAME}DeployRuntimeAssets ${PROJECT_NAME}TerrainData)
+endif()
 
 # PRECOMPILE HEADER WOO
 target_precompile_headers(${PROJECT_NAME} PRIVATE src/pch.h)

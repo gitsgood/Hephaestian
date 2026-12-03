@@ -11,7 +11,8 @@
  *     "models":   { "Quarry": "Models/laz_mesh.obj" },            <- name: path relative to assets/
  *     "textures": { "Logo": "resources/Hephaestos.png" },
  *     "spriteSheets": { "Slime": "Sprites/Slime.spritesheet.json" },
- *     "sounds": { "Theme": "Audio/Theme.mp3" }
+ *     "sounds": { "Theme": "Audio/Theme.mp3" },
+ *     "pointClouds": { "Terrain": "LazPoints/Terrain/laz_json.json" }  <- from tools/LazConverter
  *   },
  *   "clearColour": [0.1, 0.1, 0.1],                               <- optional: overrides HephaestianSettings while this scene is loaded
  *   "lightPosition": [20, 40, 15],                                <- optional, same
@@ -28,7 +29,8 @@
  *     { "id": "Music", "audio": { "sound": "Theme", "loop": true } },                       <- the same in both ears
  *     { "id": "Radio", "position": [3, 1, 0], "audio": { "sound": "Theme", "spatial": true,  <- in the world
  *       "minDistance": 2, "maxDistance": 25, "falloff": "linear" } },
- *     { "id": "Ears", "parent": "Player", "audioListener": {} }                             <- optional: the active camera otherwise
+ *     { "id": "Ears", "parent": "Player", "audioListener": {} },                            <- optional: the active camera otherwise
+ *     { "id": "Terrain", "pointCloud": "Terrain", "rotationInDegrees": [-90, 0, 0] }        <- z up in the file, y up in the engine
  *   ],
  *   "activeCamera": "PlayerCamera"
  * }
@@ -66,6 +68,7 @@ struct SceneFileAssetTable
 	std::map<std::string, std::string> m_TexturePathsByName;		///< "textures": images
 	std::map<std::string, std::string> m_SpriteSheetPathsByName;	///< "spriteSheets": .spritesheet.json sidecars, Aseprite JSON exports, or folders
 	std::map<std::string, std::string> m_SoundPathsByName;			///< "sounds": .mp3, .wav, .flac or .ogg
+	std::map<std::string, std::string> m_PointCloudPathsByName;		///< "pointClouds": JSON from tools/LazConverter
 };
 
 /**
@@ -159,9 +162,10 @@ struct SceneFileEntity
 	std::array<float, 3> m_RotationInDegrees{ 0.0f, 0.0f, 0.0f };	///< "rotationInDegrees": Euler angles (pitch x, yaw y, roll z)
 	std::array<float, 3> m_Scale{ 1.0f, 1.0f, 1.0f };				///< "scale"
 
-	// What it draws: a model from the asset table OR a built-in primitive, optionally with a texture from the asset table
+	// What it draws: a model from the asset table OR a built-in primitive OR a point cloud, optionally with a texture from the asset table
 	std::optional<std::string> m_ModelAssetName;		///< "model": a name in the asset table
 	std::optional<std::string> m_PrimitiveShapeName;	///< "primitive": "quad", "cube", "sphere" or "sprite"
+	std::optional<std::string> m_PointCloudAssetName;	///< "pointCloud": a name in the asset table, drawn as dots (z up: rotate by -90 around x)
 	std::optional<std::string> m_TextureAssetName;		///< "texture": replaces the model's own textures
 	std::optional<bool> m_IsVisible;					///< "visible"
 
@@ -198,7 +202,7 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileAssetTable>
 {
 	using T = Hephaestian::SceneFile::SceneFileAssetTable;
 	static constexpr auto value = glz::object("models", &T::m_ModelPathsByName, "textures", &T::m_TexturePathsByName, "spriteSheets", &T::m_SpriteSheetPathsByName,
-		"sounds", &T::m_SoundPathsByName);
+		"sounds", &T::m_SoundPathsByName, "pointClouds", &T::m_PointCloudPathsByName);
 };
 
 template <>
@@ -286,6 +290,7 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileEntity>
 		"scale", &T::m_Scale,
 		"model", &T::m_ModelAssetName,
 		"primitive", &T::m_PrimitiveShapeName,
+		"pointCloud", &T::m_PointCloudAssetName,
 		"texture", &T::m_TextureAssetName,
 		"visible", &T::m_IsVisible,
 		"camera", &T::m_Camera,

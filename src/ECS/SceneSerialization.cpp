@@ -193,6 +193,19 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 		}
 	}
 
+	HashMap<std::string, std::uint32_t> PointCloudModelIdentifiersByAssetName;
+	for (const auto& [PointCloudAssetName, PointCloudRelativePath] : m_SceneAssetTable.m_PointCloudPathsByName)
+	{
+		if (const std::optional<Assets::LoadedPointCloud> LoadedPointCloud = AssetLibraryToLoadFrom.getOrLoadPointCloud(PointCloudRelativePath))
+		{
+			PointCloudModelIdentifiersByAssetName.emplace(PointCloudAssetName, LoadedPointCloud->m_ModelIdentifier);
+		}
+		else
+		{
+			LOGW("Scene {}: point cloud '{}' ({}) couldn't be loaded, entities using it won't be drawn.", SceneFilePath.filename().string(), PointCloudAssetName, PointCloudRelativePath);
+		}
+	}
+
 	// 2. ENTITIES: every entity and its components. Parents come after, so the file can list entities in any order.
 	HashMap<std::string, entt::entity> EntitiesBySceneIdentifier;
 	for (std::size_t CurrentEntityIndex{ 0 }; CurrentEntityIndex < LoadedSceneFile.m_Entities.size(); ++CurrentEntityIndex)
@@ -217,8 +230,9 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 		Components::SceneSerializationComponent& SerializationRecord = m_Registry.emplace<Components::SceneSerializationComponent>(NewEntity);
 		SerializationRecord.m_SceneIdentifier = SceneIdentifier;
 
-		// What it draws: a model from the asset table, or a primitive
+		// What it draws: a model from the asset table, a primitive, or a point cloud from the asset table
 		std::optional<std::uint32_t> DrawnModelIdentifier;
+		std::uint32_t DrawnModelRenderFlags{ 0 };
 		if (EntityDescription.m_ModelAssetName.has_value())
 		{
 			SerializationRecord.m_ModelAssetName = EntityDescription.m_ModelAssetName.value();
@@ -243,11 +257,25 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 				LOGW("Scene {}: entity '{}' asks for an unknown primitive '{}' (quad, cube or sphere).", SceneFilePath.filename().string(), SceneIdentifier, SerializationRecord.m_PrimitiveShapeName);
 			}
 		}
+		else if (EntityDescription.m_PointCloudAssetName.has_value())
+		{
+			SerializationRecord.m_PointCloudAssetName = EntityDescription.m_PointCloudAssetName.value();
+			if (const auto FoundPointCloud = PointCloudModelIdentifiersByAssetName.find(SerializationRecord.m_PointCloudAssetName); FoundPointCloud != PointCloudModelIdentifiersByAssetName.end())
+			{
+				DrawnModelIdentifier = FoundPointCloud->second;
+				DrawnModelRenderFlags = Vulkanised::RenderInstanceFlags::c_DrawAsPoints | Vulkanised::RenderInstanceFlags::c_Unlit;	// Points have no normals to light
+			}
+			else if (!m_SceneAssetTable.m_PointCloudPathsByName.contains(SerializationRecord.m_PointCloudAssetName))
+			{
+				LOGW("Scene {}: entity '{}' uses point cloud '{}', which isn't in the asset table.", SceneFilePath.filename().string(), SceneIdentifier, SerializationRecord.m_PointCloudAssetName);
+			}
+		}
 
 		if (DrawnModelIdentifier.has_value())
 		{
 			Components::ModelRendererComponent& NewModelRenderer = m_Registry.emplace<Components::ModelRendererComponent>(NewEntity, DrawnModelIdentifier.value());
 			NewModelRenderer.m_IsVisible = EntityDescription.m_IsVisible.value_or(true);
+			NewModelRenderer.m_RenderFlags = DrawnModelRenderFlags;
 			if (EntityDescription.m_TextureAssetName.has_value())
 			{
 				SerializationRecord.m_TextureAssetName = EntityDescription.m_TextureAssetName.value();
@@ -523,6 +551,7 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 		{
 			if (!SerializationRecord->m_ModelAssetName.empty()) { EntityDescription.m_ModelAssetName = SerializationRecord->m_ModelAssetName; }
 			if (!SerializationRecord->m_PrimitiveShapeName.empty()) { EntityDescription.m_PrimitiveShapeName = SerializationRecord->m_PrimitiveShapeName; }
+			if (!SerializationRecord->m_PointCloudAssetName.empty()) { EntityDescription.m_PointCloudAssetName = SerializationRecord->m_PointCloudAssetName; }
 			if (!SerializationRecord->m_TextureAssetName.empty()) { EntityDescription.m_TextureAssetName = SerializationRecord->m_TextureAssetName; }
 		}
 		else if (ModelRenderer != nullptr)

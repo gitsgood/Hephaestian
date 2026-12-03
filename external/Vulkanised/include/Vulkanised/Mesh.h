@@ -36,6 +36,8 @@ namespace Vulkanised
         inline constexpr uint32_t c_Unlit{ 1u << 3 };               // Texture x tint, no lighting
         inline constexpr uint32_t c_Additive{ 1u << 4 };            // Added onto what's behind (glows, fire, light on black). Wins over c_AlphaCutout.
                                                                     // Hidden by what's in front, hides nothing itself, needs no sorting. Drawn two-sided.
+        inline constexpr uint32_t c_DrawAsPoints{ 1u << 5 };        // Every index of the mesh is drawn as a dot (point clouds). Wins over the two above.
+                                                                    // Points have no normals: combine with c_Unlit.
     }
 
     // The Payload your ECS systems will build and pass to the renderer.

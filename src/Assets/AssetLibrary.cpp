@@ -8,6 +8,8 @@
 #include <chrono>
 #include <cmath>
 #include <future>
+#include <limits>
+#include <numeric>
 #include <thread>
 #include <vector>
 
@@ -231,6 +233,70 @@ std::uint32_t AssetLibrary::getOrCreatePrimitiveModel(PrimitiveShape Shape)
 		CachedPrimitiveModel = m_Renderer.createModelFromSingleMesh(PrimitiveMeshIdentifier, WhiteTextureIdentifier);
 	}
 	return CachedPrimitiveModel.value();
+}
+
+std::optional<LoadedPointCloud> AssetLibrary::getOrLoadPointCloud(const std::filesystem::path& PointCloudRelativePath)
+{
+	const std::filesystem::path AbsolutePointCloudPath = convertToAbsoluteAssetPath(PointCloudRelativePath);
+	const std::string AbsolutePointCloudPathAsText = AbsolutePointCloudPath.generic_string();
+	if (const auto CachedPointCloud = m_PointCloudsByAbsolutePath.find(AbsolutePointCloudPathAsText); CachedPointCloud != m_PointCloudsByAbsolutePath.end())
+	{
+		return CachedPointCloud->second;
+	}
+
+	const auto LoadStartTime = std::chrono::steady_clock::now();
+	const std::optional<PointCloudFileContents> PointCloudFile = readPointCloudFile(AbsolutePointCloudPath);	// Logs its own problems
+	if (!PointCloudFile.has_value())
+	{
+		return std::nullopt;
+	}
+
+	LoadedPointCloud NewPointCloud{};
+	NewPointCloud.m_PointCount = PointCloudFile->m_Points.size();
+	NewPointCloud.m_OriginInFileCoordinates = choosePointCloudOrigin(PointCloudFile.value());
+	NewPointCloud.m_FileToLocalMatrix = buildPointCloudOriginTranslationMatrix(NewPointCloud.m_OriginInFileCoordinates);
+
+	// 1. Every point through T(-origin), still in double: only the small local coordinates are turned into floats
+	std::vector<glm::dvec3> LocalPositions;
+	LocalPositions.reserve(NewPointCloud.m_PointCount);
+	NewPointCloud.m_LocalMinimumCorner = glm::dvec3(std::numeric_limits<double>::max());
+	NewPointCloud.m_LocalMaximumCorner = glm::dvec3(std::numeric_limits<double>::lowest());
+	for (const PointCloudFilePoint& CurrentFilePoint : PointCloudFile->m_Points)
+	{
+		const glm::dvec3 LocalPosition = glm::dvec3(NewPointCloud.m_FileToLocalMatrix * glm::dvec4(CurrentFilePoint.m_X, CurrentFilePoint.m_Y, CurrentFilePoint.m_Z, 1.0));
+		LocalPositions.push_back(LocalPosition);
+		NewPointCloud.m_LocalMinimumCorner = glm::min(NewPointCloud.m_LocalMinimumCorner, LocalPosition);
+		NewPointCloud.m_LocalMaximumCorner = glm::max(NewPointCloud.m_LocalMaximumCorner, LocalPosition);
+	}
+
+	// 2. The vertices: coloured by height (low = dark green, middle = brown, high = pale), so the relief reads without lighting.
+	//    One index per point: the point pipeline draws each index as a dot.
+	constexpr glm::vec3 c_LowColour{ 0.05f, 0.25f, 0.05f };
+	constexpr glm::vec3 c_MiddleColour{ 0.45f, 0.30f, 0.12f };
+	constexpr glm::vec3 c_HighColour{ 0.90f, 0.88f, 0.80f };
+	const double HeightRange = std::max(NewPointCloud.m_LocalMaximumCorner.z - NewPointCloud.m_LocalMinimumCorner.z, 1e-9);
+	std::vector<Vulkanised::Vertex> PointVertices;
+	PointVertices.reserve(NewPointCloud.m_PointCount);
+	for (const glm::dvec3& LocalPosition : LocalPositions)
+	{
+		const float RelativeHeight = static_cast<float>((LocalPosition.z - NewPointCloud.m_LocalMinimumCorner.z) / HeightRange);
+		const glm::vec3 HeightColour = RelativeHeight < 0.5f ? glm::mix(c_LowColour, c_MiddleColour, RelativeHeight * 2.0f) : glm::mix(c_MiddleColour, c_HighColour, (RelativeHeight - 0.5f) * 2.0f);
+		PointVertices.push_back({ glm::vec3(LocalPosition), HeightColour, glm::vec2(0.0f), glm::vec3(0.0f, 0.0f, 1.0f) });
+	}
+	std::vector<std::uint32_t> PointIndices(PointVertices.size());
+	std::iota(PointIndices.begin(), PointIndices.end(), 0u);
+
+	const std::uint32_t WhiteTextureIdentifier = m_Renderer.getDefaultWhiteTextureIdentifier();
+	const std::uint32_t PointCloudMeshIdentifier = m_Renderer.loadMesh(PointVertices, PointIndices, static_cast<int>(WhiteTextureIdentifier));
+	NewPointCloud.m_ModelIdentifier = m_Renderer.createModelFromSingleMesh(PointCloudMeshIdentifier, WhiteTextureIdentifier);
+
+	const double LoadTimeInMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - LoadStartTime).count();
+	const glm::dvec3 LocalSize = NewPointCloud.m_LocalMaximumCorner - NewPointCloud.m_LocalMinimumCorner;
+	LOG("Loaded point cloud {}: {} points, origin ({:.0f}, {:.0f}, {:.0f}), {:.1f} x {:.1f} x {:.1f} m ({:.0f} ms).", AbsolutePointCloudPath.filename().string(),
+		NewPointCloud.m_PointCount, NewPointCloud.m_OriginInFileCoordinates.x, NewPointCloud.m_OriginInFileCoordinates.y, NewPointCloud.m_OriginInFileCoordinates.z,
+		LocalSize.x, LocalSize.y, LocalSize.z, LoadTimeInMilliseconds);
+	m_PointCloudsByAbsolutePath.emplace(AbsolutePointCloudPathAsText, NewPointCloud);
+	return NewPointCloud;
 }
 
 std::shared_ptr<const SpriteSheet> AssetLibrary::getOrLoadSpriteSheet(const std::filesystem::path& SpriteSheetRelativePath)

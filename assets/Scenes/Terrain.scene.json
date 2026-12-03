@@ -1,0 +1,27 @@
+{
+   "assets": {
+      "pointClouds": {
+         "Terrain": "LazPoints/Terrain/laz_json.json"
+      }
+   },
+   "clearColour": [0.1, 0.1, 0.1],
+   "entities": [
+      {
+         "id": "Player",
+         "position": [0, 140, 260],
+         "rotationInDegrees": [-28, 0, 0],
+         "freeFlyController": { "movementSpeed": 20, "sprintMultiplier": 5, "mouseSensitivity": 0.0025 }
+      },
+      {
+         "id": "PlayerCamera",
+         "parent": "Player",
+         "camera": { "verticalFieldOfViewInDegrees": 60, "nearClippingPlane": 0.1, "farClippingPlane": 2000 }
+      },
+      {
+         "id": "Terrain",
+         "pointCloud": "Terrain",
+         "rotationInDegrees": [-90, 0, 0]
+      }
+   ],
+   "activeCamera": "PlayerCamera"
+}

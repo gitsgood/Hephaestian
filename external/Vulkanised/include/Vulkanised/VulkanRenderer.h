@@ -247,6 +247,8 @@ private:
 	VkPipeline m_GraphicsPipeline;
 	VkPipeline m_AlphaCutoutPipeline{ VK_NULL_HANDLE };	// Same shaders with the cutout discard compiled in, drawn two-sided
 	VkPipeline m_AdditivePipeline{ VK_NULL_HANDLE };		// Same shaders, added onto the image, no depth writes, drawn two-sided
+	VkPipeline m_PointPipeline{ VK_NULL_HANDLE };			// Same shaders, POINT_LIST topology (RenderInstanceFlags::c_DrawAsPoints)
+	float m_PointSizeInPixels{ 1.0f };						// Bigger than 1 only when the GPU has the largePoints feature
 	VkPipelineLayout m_PipelineLayout;
 
 
@@ -292,10 +294,11 @@ private:
 	// The window's framebuffer no longer matches the swapchain (resized), checked every frame without any GLFW callback
 	[[nodiscard]] bool doesSwapchainNeedRecreation() const;
 
-	// How many indirect commands each pipeline draws this frame (in this order in the indirect buffer: opaque, cutout, additive)
+	// How many indirect commands each pipeline draws this frame (in this order in the indirect buffer: opaque, points, cutout, additive)
 	struct FrameDrawCommandCounts
 	{
 		uint32_t m_OpaqueCommandCount{ 0 };
+		uint32_t m_PointCommandCount{ 0 };
 		uint32_t m_AlphaCutoutCommandCount{ 0 };
 		uint32_t m_AdditiveCommandCount{ 0 };
 	};

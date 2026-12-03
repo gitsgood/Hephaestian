@@ -10,23 +10,23 @@ pub use constants::*;
 
 use crate::PointVector::{Casted, Uncasted};
 
-
-#[derive(Serialize, Clone, Copy)]
+#[repr(C)] // Ensures C-compatible memory layout
+#[derive(Serialize, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct LazPoint {
     pub x: f64,
     pub y: f64,
     pub z: f64,
-    pub intensity: u16
+    pub intensity: f64
 }
 
 impl LazPoint {
     pub fn from(input: &Point) -> Result<LazPoint, Box<dyn std::error::Error>> {
-        let parsed_point = LazPoint { x: (input.x as f64), y: (input.y as f64), z: (input.z as f64), intensity: (input.intensity) };
+        let parsed_point = LazPoint { x: (input.x as f64), y: (input.y as f64), z: (input.z as f64), intensity: (input.intensity as f64 / u16::MAX as f64) };
         Ok(parsed_point)
     }
 
     pub fn new(in_x: f64, in_y: f64, in_z: f64) -> LazPoint {
-        let new_point: LazPoint = LazPoint { x: (in_x), y: (in_y), z: (in_z), intensity: 0 as u16 };
+        let new_point: LazPoint = LazPoint { x: (in_x), y: (in_y), z: (in_z), intensity: 0 as f64 };
         new_point
     }
 
@@ -73,6 +73,15 @@ impl LazPoint {
     pub fn get_as_f32(&self) -> LazPoint32 {
         let number_throuple = LazPoint32{x: self.x as f32, y: self.y as f32, z: self.z as f32, i: self.intensity as f32 / u16::MAX as f32};
         number_throuple
+    }
+
+    pub fn vulkan_axis_swap(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        let corrected_y = self.z;
+        let corrected_z = -self.y;
+
+        self.y = corrected_y;
+        self.z = corrected_z;
+        Ok(())
     }
 }
 
@@ -170,9 +179,7 @@ impl LazInfo {
         let mut reader = Reader::from_path(path)?;
         let pd = reader.read_all()?;
         
-        let count = pd.len();
-        
-        let mut point_vec:Vec<LazPoint> = Vec::with_capacity(count);
+        let mut point_vec:Vec<LazPoint> = Vec::with_capacity(pd.len());
 
         for point in pd.points() {
             let p = point?;
@@ -180,6 +187,8 @@ impl LazInfo {
                 point_vec.push(LazPoint::from(&p)?);
             }
         }
+
+        let count = point_vec.len();
 
         let highest_point = LazPoint::new(f64::MIN, f64::MIN, f64::MIN);
         let lowest_point = LazPoint::new(f64::MAX, f64::MAX, f64::MAX);
@@ -288,9 +297,9 @@ impl LazInfo {
     pub fn default() -> LazInfo {
         let default = LazInfo{
             point_count: 0,
-            maximum_dimensions_point: Some(LazPoint { x: f64::MIN, y: f64::MIN, z: f64::MIN, intensity: 0 }),
-            minimum_dimensions_point: Some(LazPoint { x: f64::MAX, y: f64::MAX, z: f64::MAX, intensity: 0 }),
-            mean_dimensions_point: Some(LazPoint { x: 0.0, y: 0.0, z: 0.0, intensity: 0 }),
+            maximum_dimensions_point: Some(LazPoint { x: f64::MIN, y: f64::MIN, z: f64::MIN, intensity: 0.0 }),
+            minimum_dimensions_point: Some(LazPoint { x: f64::MAX, y: f64::MAX, z: f64::MAX, intensity: 0.0 }),
+            mean_dimensions_point: Some(LazPoint { x: 0.0, y: 0.0, z: 0.0, intensity: 0.0 }),
             points: Uncasted(vec![])
         };
         default
@@ -302,10 +311,19 @@ impl LazInfo {
 
         writeln!(writer, "{}" ,&self.point_count)?;
 
-        let points_to_write = self.points.cast()?;
+        //let points_to_write = self.points.cast()?;
 
-        for point in points_to_write {
-            writeln!(writer, "{:.2}\t{:.2}\t{:.2}\t{:.2}", point.x, point.y, point.z, point.i)?;
+        match self.points {
+            Casted(ref points_to_write) => {
+                for point in points_to_write {
+                    writeln!(writer, "{:.2}\t{:.2}\t{:.2}\t{:.2}", point.x, point.y, point.z, point.i)?;
+                }
+            }
+            Uncasted(ref points_to_write) => {
+                for point in points_to_write {
+                    writeln!(writer, "{:.2}\t{:.2}\t{:.2}\t{:.2}", point.x, point.y, point.z, point.intensity)?;
+                }
+            }
         }
 
         writer.flush()?;
@@ -313,7 +331,7 @@ impl LazInfo {
         Ok(())
     }
 
-    pub fn print_as_json<P: AsRef<Path>>(&mut self, path: P) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn print_as_json<P: AsRef<Path>>(&self, path: P) -> Result<(), Box<dyn std::error::Error>> {
         //self.points.cast_self()?;
         write_json(&self, path)?;
 
@@ -321,17 +339,30 @@ impl LazInfo {
     }
 
     pub fn print_as_binary<P :AsRef<Path>>(&self, path: P) -> Result<(), Box<dyn std::error::Error>> {
-        let point_vec = self.points.cast()?;
+        //let point_vec = self.points.cast()?;
 
         let file = File::create(path)?;
         let mut writer = BufWriter::new(file);
 
-        for f32_chunk in point_vec.chunks(10000) {
-            //let mut f32_chunk: Vec<LazPoint32> = chunk.iter().map(|point|point.get_as_f32()).collect();
-            //f32_chunk.iter_mut().for_each(|point|point.vulkan_axis_swap().unwrap());
+        match self.points {
+            Casted(ref p) => {
+                for f32_chunk in p.chunks(10000) {
+                //let mut f32_chunk: Vec<LazPoint32> = chunk.iter().map(|point|point.get_as_f32()).collect();
+                //f32_chunk.iter_mut().for_each(|point|point.vulkan_axis_swap().unwrap());
 
-            let bytes: &[u8] = bytemuck::cast_slice(&f32_chunk);
-            writer.write_all(bytes)?;
+                let bytes: &[u8] = bytemuck::cast_slice(&f32_chunk);
+                writer.write_all(bytes)?;
+                }
+            }
+            Uncasted(ref p) => {
+                for f64_chunk in p.chunks(10000) {
+                //let mut f32_chunk: Vec<LazPoint32> = chunk.iter().map(|point|point.get_as_f32()).collect();
+                //f32_chunk.iter_mut().for_each(|point|point.vulkan_axis_swap().unwrap());
+
+                let bytes: &[u8] = bytemuck::cast_slice(&f64_chunk);
+                writer.write_all(bytes)?;
+                }
+            }
         }
 
         writer.flush()?;
@@ -530,9 +561,9 @@ pub fn user_interface() -> Result<(), Box<dyn std::error::Error>> {
         _ => {println!("Keeping the points as is.\nIf you print the data as json, it will include the fields:\n-'maximum_dimensions_point'\n-'minimum_dimensions_point'\n-'mean_dimensions_point'\nThey ought to help with your calculations ;)\nProceeding...")}
     }
 
-    time_it("Casting to f32 for glm::vec3 compat", || {laz_info.points.cast_self()})?;
+    //time_it("Casting to f32 for glm::vec3 compat", || {laz_info.points.cast_self()})?;
 
-    time_it("Performing axis swap for correct vulkan rendering...", || {laz_info.points.get_casted_mut().unwrap().iter_mut().for_each(|point|point.vulkan_axis_swap().unwrap())});
+    //time_it("Performing axis swap for correct vulkan rendering...", || {laz_info.points.get_casted_mut().unwrap().iter_mut().for_each(|point|point.vulkan_axis_swap().unwrap())});
 
     loop 
     {
@@ -615,7 +646,7 @@ pub fn command_line_interface(cli: Cli) -> Result<(), Box<dyn std::error::Error>
     laz_info.generate_stat_points()?;
     if cli.scale { laz_info.generate_scaled_points()?; }
     //laz_info.points.cast_self()?;
-    if cli.axis_swap { laz_info.points.get_casted_mut()?.iter_mut().for_each(|p| p.vulkan_axis_swap().unwrap()) };
+    if cli.axis_swap { laz_info.points.get_mut()?.iter_mut().for_each(|p| p.vulkan_axis_swap().unwrap()) };
 
     let formats = if cli.format.is_empty() { vec![Format::Txt] } else { cli.format };
     for format in formats {

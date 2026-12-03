@@ -849,6 +849,8 @@ void Vulkanised::VulkanRenderer::cleanup() noexcept
 	m_AlphaCutoutPipeline = VK_NULL_HANDLE;
 	vkDestroyPipeline(m_MainDevice.logicalDevice, m_AdditivePipeline, nullptr);
 	m_AdditivePipeline = VK_NULL_HANDLE;
+	vkDestroyPipeline(m_MainDevice.logicalDevice, m_PointPipeline, nullptr);
+	m_PointPipeline = VK_NULL_HANDLE;
 	if (m_PipelineLayout != VK_NULL_HANDLE)
 	{
 		vkDestroyPipelineLayout(m_MainDevice.logicalDevice, m_PipelineLayout, nullptr);
@@ -1115,6 +1117,12 @@ void Vulkanised::VulkanRenderer::createLogicalDevice()
 	EnabledFeatures.features.samplerAnisotropy = VK_TRUE;
 	EnabledFeatures.features.multiDrawIndirect = VK_TRUE;
 	EnabledFeatures.features.drawIndirectFirstInstance = VK_TRUE;
+
+	// - Optional: points bigger than one pixel (the point pipeline falls back to 1 pixel without it)
+	VkPhysicalDeviceFeatures SupportedVulkan10Features{};
+	vkGetPhysicalDeviceFeatures(m_MainDevice.physicalDevice, &SupportedVulkan10Features);
+	EnabledFeatures.features.largePoints = SupportedVulkan10Features.largePoints;
+	m_PointSizeInPixels = SupportedVulkan10Features.largePoints == VK_TRUE ? 2.0f : 1.0f;
 
 	deviceCreateInfo.pNext = &EnabledFeatures;	// Features go through pNext now (pEnabledFeatures can't express 1.2/1.3 features)
 	deviceCreateInfo.pEnabledFeatures = nullptr;
@@ -1606,6 +1614,25 @@ void Vulkanised::VulkanRenderer::createGraphicsPipeline()
 		LOGNTHROW("Failed to create the additive pipeline");
 	}
 
+	// POINT PIPELINE: the same shaders once more, drawing every index as a dot (point clouds). Opaque again (no blending, depth
+	// written, normal fragment shader), no culling since a point has no front or back. The vertex shader's constant_id 0 is the
+	// size of the dots: Vulkan wants gl_PointSize written whenever points are drawn.
+	const VkSpecializationMapEntry PointSizeSpecializationEntry{ 0, 0, sizeof(float) };	// constant_id = 0 in shader.vert
+	VkSpecializationInfo PointSizeSpecializationInfo{};
+	PointSizeSpecializationInfo.mapEntryCount = 1;
+	PointSizeSpecializationInfo.pMapEntries = &PointSizeSpecializationEntry;
+	PointSizeSpecializationInfo.dataSize = sizeof(float);
+	PointSizeSpecializationInfo.pData = &m_PointSizeInPixels;
+	shaderStages[0].pSpecializationInfo = &PointSizeSpecializationInfo;
+	shaderStages[1].pSpecializationInfo = nullptr;
+	colourState.blendEnable = VK_FALSE;
+	depthStencilCreateInfo.depthWriteEnable = VK_TRUE;
+	inputAssemblyCreateInfo.topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+	if (vkCreateGraphicsPipelines(m_MainDevice.logicalDevice, m_PipelineCache, 1, &graphicsPipelineCreateInfo, nullptr, &m_PointPipeline) != VK_SUCCESS)
+	{
+		LOGNTHROW("Failed to create the point pipeline");
+	}
+
 	// Destroy shader modules, no longer needed after pipeline created
 	vkDestroyShaderModule(m_MainDevice.logicalDevice, fragmentShaderModule, nullptr);
 	vkDestroyShaderModule(m_MainDevice.logicalDevice, vertexShaderModule, nullptr);
@@ -1973,17 +2000,26 @@ void Vulkanised::VulkanRenderer::recordCommands(Rendering::FrameResources& Frame
 	{
 		vkCmdDrawIndexedIndirect(CommandBuffer, FrameToRecord.m_IndirectCommandBuffer.m_Buffer, 0, DrawCommandCounts.m_OpaqueCommandCount, sizeof(VkDrawIndexedIndirectCommand));
 	}
-	// - Then alpha cutout (sprites, foliage), whose commands follow the opaque ones. Same layout, so the sets stay bound.
+	// - Then points (point clouds), whose commands follow the opaque ones. Same layout, so the sets stay bound.
+	const VkDeviceSize PointCommandsOffset = sizeof(VkDrawIndexedIndirectCommand) * DrawCommandCounts.m_OpaqueCommandCount;
+	if (DrawCommandCounts.m_PointCommandCount > 0)
+	{
+		vkCmdBindPipeline(CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PointPipeline);
+		vkCmdDrawIndexedIndirect(CommandBuffer, FrameToRecord.m_IndirectCommandBuffer.m_Buffer, PointCommandsOffset, DrawCommandCounts.m_PointCommandCount, sizeof(VkDrawIndexedIndirectCommand));
+	}
+
+	// - Then alpha cutout (sprites, foliage), whose commands follow the points
+	const VkDeviceSize AlphaCutoutCommandsOffset = PointCommandsOffset + sizeof(VkDrawIndexedIndirectCommand) * DrawCommandCounts.m_PointCommandCount;
 	if (DrawCommandCounts.m_AlphaCutoutCommandCount > 0)
 	{
 		vkCmdBindPipeline(CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_AlphaCutoutPipeline);
-		vkCmdDrawIndexedIndirect(CommandBuffer, FrameToRecord.m_IndirectCommandBuffer.m_Buffer, sizeof(VkDrawIndexedIndirectCommand) * DrawCommandCounts.m_OpaqueCommandCount,
+		vkCmdDrawIndexedIndirect(CommandBuffer, FrameToRecord.m_IndirectCommandBuffer.m_Buffer, AlphaCutoutCommandsOffset,
 			DrawCommandCounts.m_AlphaCutoutCommandCount, sizeof(VkDrawIndexedIndirectCommand));
 	}
 
 	// - Then additive (glows), whose commands come last. Not here when the grid is drawn though: they write no depth, so the
 	//   grid (drawn later, in the overlay) would paint over them. They get their own scope right after the grid instead (2c).
-	const VkDeviceSize AdditiveCommandsOffset = sizeof(VkDrawIndexedIndirectCommand) * (DrawCommandCounts.m_OpaqueCommandCount + DrawCommandCounts.m_AlphaCutoutCommandCount);
+	const VkDeviceSize AdditiveCommandsOffset = AlphaCutoutCommandsOffset + sizeof(VkDrawIndexedIndirectCommand) * DrawCommandCounts.m_AlphaCutoutCommandCount;
 	const bool AreAdditiveDrawsAfterGrid = DrawCommandCounts.m_AdditiveCommandCount > 0 && IsInfiniteGridDrawn;
 	auto recordAdditiveDraws = [&]()
 	{

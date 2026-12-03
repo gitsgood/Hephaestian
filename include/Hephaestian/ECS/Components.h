@@ -93,6 +93,7 @@ struct ModelRendererComponent
 	std::uint32_t m_ModelIdentifier{ 0 };						///< The renderer's model
 	bool m_IsVisible{ true };									///< Hidden while false
 	std::optional<std::uint32_t> m_TextureOverrideIdentifier;	///< When set, every piece of the model uses this texture instead of its own
+	std::uint32_t m_RenderFlags{ 0 };							///< Vulkanised::RenderInstanceFlags for every piece (e.g. c_DrawAsPoints | c_Unlit for point clouds)
 };
 
 /**
@@ -105,6 +106,7 @@ struct SceneSerializationComponent
 	std::string m_SceneIdentifier;		///< The entity's unique "id" in the scene file (parents and the active camera refer to it)
 	std::string m_ModelAssetName;		///< Name in the scene's asset table, or empty
 	std::string m_PrimitiveShapeName;	///< "quad", "cube", "sphere", or empty
+	std::string m_PointCloudAssetName;	///< Point cloud's name in the asset table, or empty
 	std::string m_TextureAssetName;		///< Texture override's name in the asset table, or empty
 	std::string m_SpriteSheetAssetName;	///< Sprite sheet's name in the asset table, or empty
 	std::string m_SoundAssetName;		///< Audio source's sound name in the asset table, or empty

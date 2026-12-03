@@ -26,6 +26,10 @@ layout(std430, binding = 1) readonly buffer InstanceBuffer {
 const uint c_FlagFaceCamera        = 1u << 1;
 const uint c_FlagFaceCameraUpright = 1u << 2;
 
+// Size of the dots when the point pipeline draws this (set by the renderer through a specialization constant). Ignored by
+// every triangle pipeline, but the point pipeline needs gl_PointSize written.
+layout(constant_id = 0) const float c_PointSizeInPixels = 1.0;
+
 layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inColor;
 layout(location = 2) in vec2 inTexCoord;
@@ -77,6 +81,7 @@ void main() {
     }
 
     gl_Position = ubo.projection * ubo.view * worldPos;
+    gl_PointSize = c_PointSizeInPixels;
     fragPos = worldPos.xyz;
     fragColor = inColor * Instance.Tint.rgb;
     fragTexCoord = inTexCoord * Instance.TextureCoordinateRect.zw + Instance.TextureCoordinateRect.xy;

@@ -10,7 +10,7 @@
 /*
 * Turns what the application submitted into what the GPU draws, every frame:
 *	1. drop instances outside the camera's frustum (and invalid ones)
-*	2. group the survivors by pipeline (opaque, then alpha cutout, then additive) and by mesh, with a counting sort (one pass to count,
+*	2. group the survivors by pipeline (opaque, then points, then alpha cutout, then additive) and by mesh, with a counting sort (one pass to count,
 *	   one to place, no comparisons)
 *	3. write each one's GpuInstanceData straight into this frame's mapped instance buffer, grouped like that
 *	4. write one VkDrawIndexedIndirectCommand per (pipeline, mesh) group that has visible instances
@@ -21,20 +21,24 @@
 Vulkanised::VulkanRenderer::FrameDrawCommandCounts Vulkanised::VulkanRenderer::prepareFrameInstances(Rendering::FrameResources& FrameToFill, const std::vector<RenderInstance>& SubmittedInstances)
 {
 	// Groups: one per (pipeline, mesh), pipeline-major in drawing order. [0, MeshCount) are the opaque pipeline's meshes,
-	// [MeshCount, 2 * MeshCount) the alpha cutout pipeline's, [2 * MeshCount, 3 * MeshCount) the additive pipeline's.
-	constexpr size_t c_PipelineCount{ 3 };
+	// [MeshCount, 2 * MeshCount) the point pipeline's, then the alpha cutout pipeline's, then the additive pipeline's.
+	constexpr size_t c_PipelineCount{ 4 };
 	const size_t MeshCount = m_Meshes.size();
 	const size_t GroupCount = MeshCount * c_PipelineCount;
 	auto getGroupOfInstance = [MeshCount](const RenderInstance& Instance) -> size_t
 	{
 		size_t PipelineIndex{ 0 };
-		if ((Instance.m_Flags & RenderInstanceFlags::c_Additive) != 0)
+		if ((Instance.m_Flags & RenderInstanceFlags::c_DrawAsPoints) != 0)
 		{
-			PipelineIndex = 2;
+			PipelineIndex = 1;
+		}
+		else if ((Instance.m_Flags & RenderInstanceFlags::c_Additive) != 0)
+		{
+			PipelineIndex = 3;
 		}
 		else if ((Instance.m_Flags & RenderInstanceFlags::c_AlphaCutout) != 0)
 		{
-			PipelineIndex = 1;
+			PipelineIndex = 2;
 		}
 		return PipelineIndex * MeshCount + Instance.meshID;
 	};
@@ -122,7 +126,8 @@ Vulkanised::VulkanRenderer::FrameDrawCommandCounts Vulkanised::VulkanRenderer::p
 
 		const size_t GroupPipelineIndex = CurrentGroupIndex / MeshCount;
 		uint32_t& PipelineCommandCount = GroupPipelineIndex == 0 ? CommandCounts.m_OpaqueCommandCount
-			: GroupPipelineIndex == 1 ? CommandCounts.m_AlphaCutoutCommandCount : CommandCounts.m_AdditiveCommandCount;
+			: GroupPipelineIndex == 1 ? CommandCounts.m_PointCommandCount
+			: GroupPipelineIndex == 2 ? CommandCounts.m_AlphaCutoutCommandCount : CommandCounts.m_AdditiveCommandCount;
 		++PipelineCommandCount;
 	}
 
