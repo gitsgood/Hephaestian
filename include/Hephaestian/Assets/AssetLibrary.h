@@ -18,6 +18,7 @@
 
 #include "Hephaestian/Assets/ModelImporter.h"
 #include "Hephaestian/Assets/PointCloud.h"
+#include "Hephaestian/Assets/TerrainMesh.h"
 #include "Hephaestian/Core/HashMap.h"
 #include "Hephaestian/Assets/SpriteSheet.h"
 #include "Hephaestian/Audio/AudioEngine.h"
@@ -103,6 +104,21 @@ public:
 	[[nodiscard]] std::optional<LoadedPointCloud> getOrLoadPointCloud(const std::filesystem::path& PointCloudRelativePath, PointCloudColouring Colouring = PointCloudColouring::Height);
 
 	/**
+	 * @brief A point cloud's terrain, triangulated (see TerrainMesh.h), loaded on first use as a lit model of one mesh.
+	 *
+	 * Same local frame as getOrLoadPointCloud (same origin, z up), coloured by height with the same ramp, with vertex normals.
+	 * Each combination of file, triangulation and settings is its own mesh (built once each).
+	 * @param PointCloudRelativePath Relative to the assets folder (see resolveAssetPath).
+	 * @param Triangulation Regular grid or Delaunay.
+	 * @param CellSizeInMetres The regular grid's cell size (ignored for Delaunay).
+	 * @param MaximumEdgeLengthInMetres Delaunay drops triangles with a longer edge (ignored for the regular grid).
+	 * @param MaximumFillDistanceInMetres How far the regular grid fills empty cells from their neighbours (ignored for Delaunay).
+	 * @return The mesh, or std::nullopt (and logged) if the file couldn't be loaded or nothing could be triangulated.
+	 */
+	[[nodiscard]] std::optional<LoadedTerrainMesh> getOrLoadTerrainMesh(const std::filesystem::path& PointCloudRelativePath, TerrainTriangulation Triangulation,
+		double CellSizeInMetres, double MaximumEdgeLengthInMetres, double MaximumFillDistanceInMetres);
+
+	/**
 	 * @brief A sound file (.mp3, .wav, .flac, .ogg), loaded on first use.
 	 *
 	 * Decoded whole if it's short, streamed while playing if it's long (see AudioEngine). Shared by everything playing it.
@@ -137,6 +153,13 @@ public:
 	void releaseAssetsUnusedByScene(std::span<const std::uint32_t> TextureIdentifiersStillInUse);
 
 private:
+	/**
+	 * @brief A point cloud file's local points, read once and shared by every colouring and triangulation made from it.
+	 * @param AbsolutePointCloudPath From convertToAbsoluteAssetPath.
+	 * @return The points, or nullptr (and logged) if the file couldn't be read.
+	 */
+	[[nodiscard]] std::shared_ptr<const PointCloudLocalPoints> getOrLoadPointCloudLocalPoints(const std::filesystem::path& AbsolutePointCloudPath);
+
 	Vulkanised::VulkanRenderer& m_Renderer;	///< Where everything is uploaded
 	Audio::AudioEngine& m_AudioEngine;		///< What sounds are made with
 	ModelImporter m_ModelImporter;			///< Caches models by path itself
@@ -145,6 +168,8 @@ private:
 	HashMap<std::string, std::shared_ptr<const SpriteSheet>> m_SpriteSheetsByAbsolutePath;	///< Sprite sheet cache
 	HashMap<std::string, std::shared_ptr<Audio::SoundAsset>> m_SoundsByAbsolutePath;		///< Sound cache
 	HashMap<std::string, LoadedPointCloud> m_PointCloudsByAbsolutePathAndColouring;		///< Point cloud cache, "<path>|<colouring>" (their geometry stays, like models)
+	HashMap<std::string, std::shared_ptr<const PointCloudLocalPoints>> m_PointCloudLocalPointsByAbsolutePath;	///< Each file's points in the local frame (CPU side)
+	HashMap<std::string, LoadedTerrainMesh> m_TerrainMeshesByKey;	///< Terrain mesh cache, "<path>|<triangulation>|<cell size>|<edge length>|<fill distance>"
 };
 
 }

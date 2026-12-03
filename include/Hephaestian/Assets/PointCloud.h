@@ -73,6 +73,35 @@ struct PointCloudFileContents
 };
 
 /**
+ * @brief A point cloud file's points moved to the local frame (T(-origin), double precision), before anything is uploaded.
+ *
+ * What the point cloud meshes and the terrain triangulations are all made from (AssetLibrary reads each file once).
+ */
+struct PointCloudLocalPoints
+{
+	glm::dvec3 m_OriginInFileCoordinates{ 0.0 };	///< What was subtracted from every point (UTM, metres)
+	glm::dmat4 m_FileToLocalMatrix{ 1.0 };			///< T(-origin): file coordinates to local coordinates
+	std::vector<glm::dvec3> m_LocalPositions;		///< Every point, local frame (z up, metres)
+	std::vector<double> m_Intensities;				///< Every point's intensity (0 to 1), same order
+	glm::dvec3 m_LocalMinimumCorner{ 0.0 };			///< Bounding box of the local positions
+	glm::dvec3 m_LocalMaximumCorner{ 0.0 };			///< Bounding box of the local positions
+};
+
+/**
+ * @brief Reads a point cloud file and moves its points to the local frame: p_local = T(-origin) p_file, in double.
+ * @param PointCloudFilePath The JSON file (absolute).
+ * @return The local points, or std::nullopt (and logged) if the file couldn't be read or has no points.
+ */
+[[nodiscard]] std::optional<PointCloudLocalPoints> loadPointCloudLocalPoints(const std::filesystem::path& PointCloudFilePath);
+
+/**
+ * @brief The height colour ramp: dark green (lowest), brown (middle), pale (highest).
+ * @param RelativeHeight 0 at the lowest point, 1 at the highest.
+ * @return The colour (linear RGB).
+ */
+[[nodiscard]] glm::vec3 calculateHeightRampColour(float RelativeHeight);
+
+/**
  * @brief A point cloud uploaded to the renderer, with what it takes to go back to the file's coordinates.
  */
 struct LoadedPointCloud

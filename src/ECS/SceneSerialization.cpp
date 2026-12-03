@@ -278,6 +278,39 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 				LOGW("Scene {}: point cloud '{}' ({}) couldn't be loaded, entity '{}' won't be drawn.", SceneFilePath.filename().string(), SerializationRecord.m_PointCloudAssetName, FoundPointCloudPath->second, SceneIdentifier);
 			}
 		}
+		else if (EntityDescription.m_TerrainMesh.has_value())
+		{
+			const SceneFile::SceneFileTerrainMeshBlock& TerrainMeshDescription = EntityDescription.m_TerrainMesh.value();
+			Components::TerrainMeshComponent NewTerrainMesh{};
+			NewTerrainMesh.m_PointCloudAssetName = TerrainMeshDescription.m_PointCloudAssetName;
+			NewTerrainMesh.m_CellSizeInMetres = TerrainMeshDescription.m_CellSizeInMetres;
+			NewTerrainMesh.m_MaximumEdgeLengthInMetres = TerrainMeshDescription.m_MaximumEdgeLengthInMetres;
+			NewTerrainMesh.m_MaximumFillDistanceInMetres = TerrainMeshDescription.m_MaximumFillDistanceInMetres;
+			if (const std::optional<Assets::TerrainTriangulation> ParsedTriangulation = Assets::parseTerrainTriangulationName(TerrainMeshDescription.m_TriangulationName))
+			{
+				NewTerrainMesh.m_Triangulation = ParsedTriangulation.value();
+			}
+			else
+			{
+				LOGW("Scene {}: entity '{}' asks for an unknown triangulation '{}' (regular or delaunay): using regular.", SceneFilePath.filename().string(), SceneIdentifier, TerrainMeshDescription.m_TriangulationName);
+			}
+
+			if (const auto FoundPointCloudPath = m_SceneAssetTable.m_PointCloudPathsByName.find(NewTerrainMesh.m_PointCloudAssetName); FoundPointCloudPath == m_SceneAssetTable.m_PointCloudPathsByName.end())
+			{
+				LOGW("Scene {}: entity '{}' triangulates point cloud '{}', which isn't in the asset table.", SceneFilePath.filename().string(), SceneIdentifier, NewTerrainMesh.m_PointCloudAssetName);
+			}
+			else if (const std::optional<Assets::LoadedTerrainMesh> LoadedTerrainMesh = AssetLibraryToLoadFrom.getOrLoadTerrainMesh(FoundPointCloudPath->second, NewTerrainMesh.m_Triangulation,
+				NewTerrainMesh.m_CellSizeInMetres, NewTerrainMesh.m_MaximumEdgeLengthInMetres, NewTerrainMesh.m_MaximumFillDistanceInMetres))
+			{
+				DrawnModelIdentifier = LoadedTerrainMesh->m_ModelIdentifier;	// Lit triangles: the default render flags
+				NewTerrainMesh.m_RegularGrid = LoadedTerrainMesh->m_RegularGrid;
+			}
+			else
+			{
+				LOGW("Scene {}: terrain of point cloud '{}' ({}) couldn't be built, entity '{}' won't be drawn.", SceneFilePath.filename().string(), NewTerrainMesh.m_PointCloudAssetName, FoundPointCloudPath->second, SceneIdentifier);
+			}
+			m_Registry.emplace<Components::TerrainMeshComponent>(NewEntity, std::move(NewTerrainMesh));	// Kept even if it failed, so saving doesn't lose it
+		}
 
 		if (DrawnModelIdentifier.has_value())
 		{
@@ -562,6 +595,11 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 			if (!SerializationRecord->m_PointCloudAssetName.empty()) { EntityDescription.m_PointCloudAssetName = SerializationRecord->m_PointCloudAssetName; }
 			if (!SerializationRecord->m_PointCloudColouringName.empty()) { EntityDescription.m_PointCloudColouringName = SerializationRecord->m_PointCloudColouringName; }
 			if (!SerializationRecord->m_TextureAssetName.empty()) { EntityDescription.m_TextureAssetName = SerializationRecord->m_TextureAssetName; }
+		}
+		if (const auto* TerrainMesh = m_Registry.try_get<Components::TerrainMeshComponent>(CurrentEntity))
+		{
+			EntityDescription.m_TerrainMesh = SceneFile::SceneFileTerrainMeshBlock{ TerrainMesh->m_PointCloudAssetName, std::string(Assets::getTerrainTriangulationName(TerrainMesh->m_Triangulation)),
+				TerrainMesh->m_CellSizeInMetres, TerrainMesh->m_MaximumEdgeLengthInMetres, TerrainMesh->m_MaximumFillDistanceInMetres };
 		}
 		else if (ModelRenderer != nullptr)
 		{

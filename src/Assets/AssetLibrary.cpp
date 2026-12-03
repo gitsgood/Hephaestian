@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <format>
 #include <future>
 #include <limits>
 #include <numeric>
@@ -235,6 +236,24 @@ std::uint32_t AssetLibrary::getOrCreatePrimitiveModel(PrimitiveShape Shape)
 	return CachedPrimitiveModel.value();
 }
 
+std::shared_ptr<const PointCloudLocalPoints> AssetLibrary::getOrLoadPointCloudLocalPoints(const std::filesystem::path& AbsolutePointCloudPath)
+{
+	const std::string AbsolutePointCloudPathAsText = AbsolutePointCloudPath.generic_string();
+	if (const auto CachedLocalPoints = m_PointCloudLocalPointsByAbsolutePath.find(AbsolutePointCloudPathAsText); CachedLocalPoints != m_PointCloudLocalPointsByAbsolutePath.end())
+	{
+		return CachedLocalPoints->second;
+	}
+
+	std::optional<PointCloudLocalPoints> LoadedLocalPoints = loadPointCloudLocalPoints(AbsolutePointCloudPath);	// Logs its own problems
+	if (!LoadedLocalPoints.has_value())
+	{
+		return nullptr;
+	}
+	auto SharedLocalPoints = std::make_shared<const PointCloudLocalPoints>(std::move(LoadedLocalPoints.value()));
+	m_PointCloudLocalPointsByAbsolutePath.emplace(AbsolutePointCloudPathAsText, SharedLocalPoints);
+	return SharedLocalPoints;
+}
+
 std::optional<LoadedPointCloud> AssetLibrary::getOrLoadPointCloud(const std::filesystem::path& PointCloudRelativePath, PointCloudColouring Colouring)
 {
 	const std::filesystem::path AbsolutePointCloudPath = convertToAbsoluteAssetPath(PointCloudRelativePath);
@@ -244,40 +263,28 @@ std::optional<LoadedPointCloud> AssetLibrary::getOrLoadPointCloud(const std::fil
 		return CachedPointCloud->second;
 	}
 
+	// 1. Every point through T(-origin), still in double (see loadPointCloudLocalPoints): only the small local coordinates
+	//    are turned into floats
 	const auto LoadStartTime = std::chrono::steady_clock::now();
-	const std::optional<PointCloudFileContents> PointCloudFile = readPointCloudFile(AbsolutePointCloudPath);	// Logs its own problems
-	if (!PointCloudFile.has_value())
+	const std::shared_ptr<const PointCloudLocalPoints> LocalPoints = getOrLoadPointCloudLocalPoints(AbsolutePointCloudPath);
+	if (LocalPoints == nullptr)
 	{
 		return std::nullopt;
 	}
 
 	LoadedPointCloud NewPointCloud{};
-	NewPointCloud.m_PointCount = PointCloudFile->m_Points.size();
-	NewPointCloud.m_OriginInFileCoordinates = choosePointCloudOrigin(PointCloudFile.value());
-	NewPointCloud.m_FileToLocalMatrix = buildPointCloudOriginTranslationMatrix(NewPointCloud.m_OriginInFileCoordinates);
-
-	// 1. Every point through T(-origin), still in double: only the small local coordinates are turned into floats
-	std::vector<glm::dvec3> LocalPositions;
-	LocalPositions.reserve(NewPointCloud.m_PointCount);
-	NewPointCloud.m_LocalMinimumCorner = glm::dvec3(std::numeric_limits<double>::max());
-	NewPointCloud.m_LocalMaximumCorner = glm::dvec3(std::numeric_limits<double>::lowest());
-	for (const PointCloudFilePoint& CurrentFilePoint : PointCloudFile->m_Points)
-	{
-		const glm::dvec3 LocalPosition = glm::dvec3(NewPointCloud.m_FileToLocalMatrix * glm::dvec4(CurrentFilePoint.m_X, CurrentFilePoint.m_Y, CurrentFilePoint.m_Z, 1.0));
-		LocalPositions.push_back(LocalPosition);
-		NewPointCloud.m_LocalMinimumCorner = glm::min(NewPointCloud.m_LocalMinimumCorner, LocalPosition);
-		NewPointCloud.m_LocalMaximumCorner = glm::max(NewPointCloud.m_LocalMaximumCorner, LocalPosition);
-	}
+	NewPointCloud.m_PointCount = LocalPoints->m_LocalPositions.size();
+	NewPointCloud.m_OriginInFileCoordinates = LocalPoints->m_OriginInFileCoordinates;
+	NewPointCloud.m_FileToLocalMatrix = LocalPoints->m_FileToLocalMatrix;
+	NewPointCloud.m_LocalMinimumCorner = LocalPoints->m_LocalMinimumCorner;
+	NewPointCloud.m_LocalMaximumCorner = LocalPoints->m_LocalMaximumCorner;
 
 	// 2. The vertices' colours, so the cloud reads without lighting:
-	//    - Height: low = dark green, middle = brown, high = pale (the relief)
+	//    - Height: low = dark green, middle = brown, high = pale (the relief, calculateHeightRampColour)
 	//    - Intensity: dark to white with the laser return's strength (roads, grass, gravel...). The values only use a sliver of
 	//      0 to 1 (a raw 2 to 208 out of 65535 for the Hedmarken tile), so they're stretched over the cloud's own 1st to 99th
 	//      percentile: the few very bright returns don't push everything else into the dark.
 	//    One index per point: the point pipeline draws each index as a dot.
-	constexpr glm::vec3 c_LowColour{ 0.05f, 0.25f, 0.05f };
-	constexpr glm::vec3 c_MiddleColour{ 0.45f, 0.30f, 0.12f };
-	constexpr glm::vec3 c_HighColour{ 0.90f, 0.88f, 0.80f };
 	constexpr glm::vec3 c_WeakReturnColour{ 0.04f };
 	constexpr glm::vec3 c_StrongReturnColour{ 1.0f };
 	const double HeightRange = std::max(NewPointCloud.m_LocalMaximumCorner.z - NewPointCloud.m_LocalMinimumCorner.z, 1e-9);
@@ -286,12 +293,7 @@ std::optional<LoadedPointCloud> AssetLibrary::getOrLoadPointCloud(const std::fil
 	double IntensityRange{ 1.0 };
 	if (Colouring == PointCloudColouring::Intensity)
 	{
-		std::vector<double> SortableIntensities;
-		SortableIntensities.reserve(NewPointCloud.m_PointCount);
-		for (const PointCloudFilePoint& CurrentFilePoint : PointCloudFile->m_Points)
-		{
-			SortableIntensities.push_back(CurrentFilePoint.m_Intensity);
-		}
+		std::vector<double> SortableIntensities = LocalPoints->m_Intensities;
 		const auto FirstPercentile = SortableIntensities.begin() + static_cast<std::ptrdiff_t>(SortableIntensities.size() / 100);
 		const auto NinetyNinthPercentile = SortableIntensities.begin() + static_cast<std::ptrdiff_t>(SortableIntensities.size() * 99 / 100);
 		std::nth_element(SortableIntensities.begin(), FirstPercentile, SortableIntensities.end());
@@ -302,19 +304,18 @@ std::optional<LoadedPointCloud> AssetLibrary::getOrLoadPointCloud(const std::fil
 
 	std::vector<Vulkanised::Vertex> PointVertices;
 	PointVertices.reserve(NewPointCloud.m_PointCount);
-	for (std::size_t CurrentPointIndex{ 0 }; CurrentPointIndex < LocalPositions.size(); ++CurrentPointIndex)
+	for (std::size_t CurrentPointIndex{ 0 }; CurrentPointIndex < LocalPoints->m_LocalPositions.size(); ++CurrentPointIndex)
 	{
-		const glm::dvec3& LocalPosition = LocalPositions[CurrentPointIndex];
+		const glm::dvec3& LocalPosition = LocalPoints->m_LocalPositions[CurrentPointIndex];
 		glm::vec3 PointColour{ 1.0f };
 		if (Colouring == PointCloudColouring::Intensity)
 		{
-			const float RelativeIntensity = static_cast<float>(std::clamp((PointCloudFile->m_Points[CurrentPointIndex].m_Intensity - LowIntensity) / IntensityRange, 0.0, 1.0));
+			const float RelativeIntensity = static_cast<float>(std::clamp((LocalPoints->m_Intensities[CurrentPointIndex] - LowIntensity) / IntensityRange, 0.0, 1.0));
 			PointColour = glm::mix(c_WeakReturnColour, c_StrongReturnColour, RelativeIntensity);
 		}
 		else
 		{
-			const float RelativeHeight = static_cast<float>((LocalPosition.z - NewPointCloud.m_LocalMinimumCorner.z) / HeightRange);
-			PointColour = RelativeHeight < 0.5f ? glm::mix(c_LowColour, c_MiddleColour, RelativeHeight * 2.0f) : glm::mix(c_MiddleColour, c_HighColour, (RelativeHeight - 0.5f) * 2.0f);
+			PointColour = calculateHeightRampColour(static_cast<float>((LocalPosition.z - NewPointCloud.m_LocalMinimumCorner.z) / HeightRange));
 		}
 		PointVertices.push_back({ glm::vec3(LocalPosition), PointColour, glm::vec2(0.0f), glm::vec3(0.0f, 0.0f, 1.0f) });
 	}
@@ -332,6 +333,77 @@ std::optional<LoadedPointCloud> AssetLibrary::getOrLoadPointCloud(const std::fil
 		NewPointCloud.m_OriginInFileCoordinates.z, LocalSize.x, LocalSize.y, LocalSize.z, LoadTimeInMilliseconds);
 	m_PointCloudsByAbsolutePathAndColouring.emplace(PointCloudCacheKey, NewPointCloud);
 	return NewPointCloud;
+}
+
+std::optional<LoadedTerrainMesh> AssetLibrary::getOrLoadTerrainMesh(const std::filesystem::path& PointCloudRelativePath, TerrainTriangulation Triangulation,
+	double CellSizeInMetres, double MaximumEdgeLengthInMetres, double MaximumFillDistanceInMetres)
+{
+	const std::filesystem::path AbsolutePointCloudPath = convertToAbsoluteAssetPath(PointCloudRelativePath);
+	const bool IsRegular = Triangulation == TerrainTriangulation::Regular;
+	const std::string TerrainMeshCacheKey = std::format("{}|{}|{}|{}|{}", AbsolutePointCloudPath.generic_string(), getTerrainTriangulationName(Triangulation),
+		IsRegular ? CellSizeInMetres : 0.0, IsRegular ? 0.0 : MaximumEdgeLengthInMetres, IsRegular ? MaximumFillDistanceInMetres : 0.0);
+	if (const auto CachedTerrainMesh = m_TerrainMeshesByKey.find(TerrainMeshCacheKey); CachedTerrainMesh != m_TerrainMeshesByKey.end())
+	{
+		return CachedTerrainMesh->second;
+	}
+
+	const auto LoadStartTime = std::chrono::steady_clock::now();
+	const std::shared_ptr<const PointCloudLocalPoints> LocalPoints = getOrLoadPointCloudLocalPoints(AbsolutePointCloudPath);
+	if (LocalPoints == nullptr)
+	{
+		return std::nullopt;
+	}
+
+	// 1. The triangles (TerrainMesh.h), wound counter-clockwise seen from above
+	LoadedTerrainMesh NewTerrainMesh{};
+	NewTerrainMesh.m_Triangulation = Triangulation;
+	TerrainMeshGeometry Geometry{};
+	std::string TriangulationDetails;
+	if (Triangulation == TerrainTriangulation::Regular)
+	{
+		auto Grid = std::make_shared<RegularTerrainGrid>(buildRegularTerrainGrid(LocalPoints->m_LocalPositions, CellSizeInMetres, MaximumFillDistanceInMetres));
+		Geometry = buildRegularTriangulation(*Grid);
+		TriangulationDetails = std::format("{} x {} cells of {} m, {} filled in from neighbours (up to {} m), {} off the terrain", Grid->m_ColumnCount, Grid->m_RowCount,
+			Grid->m_CellSizeInMetres, Grid->m_FilledInCellCount, MaximumFillDistanceInMetres, Grid->m_OffTerrainCellCount);
+		NewTerrainMesh.m_RegularGrid = std::move(Grid);
+	}
+	else
+	{
+		std::size_t DroppedTriangleCount{ 0 };
+		Geometry = buildDelaunayTriangulation(LocalPoints->m_LocalPositions, MaximumEdgeLengthInMetres, DroppedTriangleCount);
+		TriangulationDetails = std::format("{} triangles dropped for an edge over {} m", DroppedTriangleCount, MaximumEdgeLengthInMetres);
+	}
+	if (Geometry.m_TriangleIndices.empty())
+	{
+		LOGE("Terrain {} ({}) has no triangles: {}.", AbsolutePointCloudPath.filename().string(), getTerrainTriangulationName(Triangulation), TriangulationDetails);
+		return std::nullopt;
+	}
+
+	// 2. Lit vertices: area-weighted normals, and the point cloud's height ramp over the point cloud's own height range (so the
+	//    point cloud and both meshes share their colours)
+	const std::vector<glm::dvec3> VertexNormals = calculateTerrainVertexNormals(Geometry);
+	const double LowestHeight = LocalPoints->m_LocalMinimumCorner.z;
+	const double HeightRange = std::max(LocalPoints->m_LocalMaximumCorner.z - LowestHeight, 1e-9);
+	std::vector<Vulkanised::Vertex> TerrainVertices;
+	TerrainVertices.reserve(Geometry.m_VertexPositions.size());
+	for (std::size_t CurrentVertexIndex{ 0 }; CurrentVertexIndex < Geometry.m_VertexPositions.size(); ++CurrentVertexIndex)
+	{
+		const glm::dvec3& LocalPosition = Geometry.m_VertexPositions[CurrentVertexIndex];
+		const glm::vec3 VertexColour = calculateHeightRampColour(static_cast<float>((LocalPosition.z - LowestHeight) / HeightRange));
+		TerrainVertices.push_back({ glm::vec3(LocalPosition), VertexColour, glm::vec2(0.0f), glm::vec3(VertexNormals[CurrentVertexIndex]) });
+	}
+
+	const std::uint32_t WhiteTextureIdentifier = m_Renderer.getDefaultWhiteTextureIdentifier();
+	const std::uint32_t TerrainMeshIdentifier = m_Renderer.loadMesh(TerrainVertices, Geometry.m_TriangleIndices, static_cast<int>(WhiteTextureIdentifier));
+	NewTerrainMesh.m_ModelIdentifier = m_Renderer.createModelFromSingleMesh(TerrainMeshIdentifier, WhiteTextureIdentifier);
+	NewTerrainMesh.m_VertexCount = TerrainVertices.size();
+	NewTerrainMesh.m_TriangleCount = Geometry.m_TriangleIndices.size() / 3;
+
+	const double LoadTimeInMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - LoadStartTime).count();
+	LOG("Triangulated terrain {} ({}): {} vertices, {} triangles, {} ({:.0f} ms).", AbsolutePointCloudPath.filename().string(), getTerrainTriangulationName(Triangulation),
+		NewTerrainMesh.m_VertexCount, NewTerrainMesh.m_TriangleCount, TriangulationDetails, LoadTimeInMilliseconds);
+	m_TerrainMeshesByKey.emplace(TerrainMeshCacheKey, NewTerrainMesh);
+	return NewTerrainMesh;
 }
 
 std::shared_ptr<const SpriteSheet> AssetLibrary::getOrLoadSpriteSheet(const std::filesystem::path& SpriteSheetRelativePath)

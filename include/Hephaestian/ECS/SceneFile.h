@@ -31,7 +31,11 @@
  *       "minDistance": 2, "maxDistance": 25, "falloff": "linear" } },
  *     { "id": "Ears", "parent": "Player", "audioListener": {} },                            <- optional: the active camera otherwise
  *     { "id": "Terrain", "pointCloud": "Terrain", "rotationInDegrees": [-90, 0, 0] },       <- z up in the file, y up in the engine
- *     { "id": "Ground", "pointCloud": "Terrain", "pointCloudColouring": "intensity" }       <- "height" (default) or "intensity"
+ *     { "id": "Ground", "pointCloud": "Terrain", "pointCloudColouring": "intensity" },      <- "height" (default) or "intensity"
+ *     { "id": "Grid", "terrainMesh": { "pointCloud": "Terrain", "triangulation": "regular",  <- lit triangles made from the points
+ *       "cellSize": 2, "maximumFillDistance": 4 }, "rotationInDegrees": [-90, 0, 0] },                             <- "regular" (default, notes 11.4) or "delaunay"
+ *     { "id": "Tin", "terrainMesh": { "pointCloud": "Terrain", "triangulation": "delaunay",
+ *       "maximumEdgeLength": 5 }, "rotationInDegrees": [-90, 0, 0], "visible": false }
  *   ],
  *   "activeCamera": "PlayerCamera"
  * }
@@ -151,6 +155,19 @@ struct SceneFileAudioListenerBlock
 };
 
 /**
+ * @brief "terrainMesh": draws a point cloud's terrain as lit triangles (see Assets/TerrainMesh.h). Drawn instead of
+ * "model", "primitive" and "pointCloud"; z up like the point cloud, so rotate by -90 around x.
+ */
+struct SceneFileTerrainMeshBlock
+{
+	std::string m_PointCloudAssetName;					///< "pointCloud": a name in the asset table
+	std::string m_TriangulationName{ "regular" };		///< "triangulation": "regular" (notes 11.4) or "delaunay"
+	double m_CellSizeInMetres{ 2.0 };					///< "cellSize": the regular grid's cell size
+	double m_MaximumEdgeLengthInMetres{ 5.0 };			///< "maximumEdgeLength": Delaunay drops triangles with a longer edge (horizontally)
+	double m_MaximumFillDistanceInMetres{ 4.0 };		///< "maximumFillDistance": how far the regular grid fills empty cells from their neighbours
+};
+
+/**
  * @brief One of "entities": an entity and every component it has.
  */
 struct SceneFileEntity
@@ -168,6 +185,7 @@ struct SceneFileEntity
 	std::optional<std::string> m_PrimitiveShapeName;	///< "primitive": "quad", "cube", "sphere" or "sprite"
 	std::optional<std::string> m_PointCloudAssetName;	///< "pointCloud": a name in the asset table, drawn as dots (z up: rotate by -90 around x)
 	std::optional<std::string> m_PointCloudColouringName;	///< "pointCloudColouring": "height" (default) or "intensity"
+	std::optional<SceneFileTerrainMeshBlock> m_TerrainMesh;	///< "terrainMesh": a point cloud's terrain, triangulated
 	std::optional<std::string> m_TextureAssetName;		///< "texture": replaces the model's own textures
 	std::optional<bool> m_IsVisible;					///< "visible"
 
@@ -280,6 +298,18 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileAudioListenerBlock>
 };
 
 template <>
+struct glz::meta<Hephaestian::SceneFile::SceneFileTerrainMeshBlock>
+{
+	using T = Hephaestian::SceneFile::SceneFileTerrainMeshBlock;
+	static constexpr auto value = glz::object(
+		"pointCloud", &T::m_PointCloudAssetName,
+		"triangulation", &T::m_TriangulationName,
+		"cellSize", &T::m_CellSizeInMetres,
+		"maximumEdgeLength", &T::m_MaximumEdgeLengthInMetres,
+		"maximumFillDistance", &T::m_MaximumFillDistanceInMetres);
+};
+
+template <>
 struct glz::meta<Hephaestian::SceneFile::SceneFileEntity>
 {
 	using T = Hephaestian::SceneFile::SceneFileEntity;
@@ -294,6 +324,7 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileEntity>
 		"primitive", &T::m_PrimitiveShapeName,
 		"pointCloud", &T::m_PointCloudAssetName,
 		"pointCloudColouring", &T::m_PointCloudColouringName,
+		"terrainMesh", &T::m_TerrainMesh,
 		"texture", &T::m_TextureAssetName,
 		"visible", &T::m_IsVisible,
 		"camera", &T::m_Camera,

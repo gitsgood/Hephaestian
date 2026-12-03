@@ -69,6 +69,12 @@ endif()
 # - Decoders (MP3, WAV, FLAC, Ogg Vorbis): OpenAL only plays raw samples
 add_subdirectory(external/audio_decoders)
 
+# DELAUNAY TRIANGULATION: delaunator-cpp (github.com/abellgithub/delaunator-cpp), MIT, a C++ port of Mapbox's Delaunator.
+# One source file, built on its own so our warnings-as-errors don't apply to it.
+add_library(delaunator STATIC external/delaunator-cpp/delaunator.cpp)
+target_include_directories(delaunator SYSTEM PUBLIC external/delaunator-cpp)
+set_target_properties(delaunator PROPERTIES CXX_STANDARD 17)
+
 # Set source files...
 set(SOURCES
     src/main.cpp
@@ -80,6 +86,7 @@ set(SOURCES
     include/Hephaestian/Assets/AssetLibrary.h                   src/Assets/AssetLibrary.cpp
     include/Hephaestian/Assets/SpriteSheet.h                    src/Assets/SpriteSheet.cpp
     include/Hephaestian/Assets/PointCloud.h                     src/Assets/PointCloud.cpp
+    include/Hephaestian/Assets/TerrainMesh.h                    src/Assets/TerrainMesh.cpp
     include/Hephaestian/ECS/Systems/TransformHierarchySystem.h  src/ECS/Systems/TransformHierarchySystem.cpp
     include/Hephaestian/ECS/Systems/MovementSystems.h           src/ECS/Systems/MovementSystems.cpp
     include/Hephaestian/ECS/Systems/CameraSystem.h              src/ECS/Systems/CameraSystem.cpp
@@ -202,6 +209,7 @@ set(LIB_LIST
     ufbx::ufbx # OBJ/FBX importing
     OpenAL::OpenAL # Audio (a DLL, see above)
     audio_decoders # MP3/WAV/FLAC/Ogg decoding
+    delaunator # Delaunay triangulation of terrain point clouds
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE ${LIB_LIST})

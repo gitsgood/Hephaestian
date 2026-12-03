@@ -111,6 +111,11 @@ public:
 	void setFrustumCullingFrozen(bool ShouldFreeze) noexcept { m_IsFrustumCullingFrozen = ShouldFreeze; }
 	[[nodiscard]] bool isFrustumCullingFrozen() const noexcept { return m_IsFrustumCullingFrozen; }
 
+	// - Wireframe (off by default): the opaque triangles are drawn as their edges only. Needs the GPU's fillModeNonSolid feature.
+	void setWireframeEnabled(bool ShouldDrawWireframe) noexcept { m_IsWireframeEnabled = ShouldDrawWireframe && m_WireframePipeline != VK_NULL_HANDLE; }
+	[[nodiscard]] bool isWireframeEnabled() const noexcept { return m_IsWireframeEnabled; }
+	[[nodiscard]] bool isWireframeSupported() const noexcept { return m_WireframePipeline != VK_NULL_HANDLE; }
+
 	void cleanup() noexcept;
 
 	~VulkanRenderer();
@@ -249,6 +254,8 @@ private:
 	VkPipeline m_AdditivePipeline{ VK_NULL_HANDLE };		// Same shaders, added onto the image, no depth writes, drawn two-sided
 	VkPipeline m_PointPipeline{ VK_NULL_HANDLE };			// Same shaders, POINT_LIST topology (RenderInstanceFlags::c_DrawAsPoints)
 	float m_PointSizeInPixels{ 1.0f };						// Bigger than 1 only when the GPU has the largePoints feature
+	VkPipeline m_WireframePipeline{ VK_NULL_HANDLE };		// Same shaders, triangles drawn as lines (VK_NULL_HANDLE without fillModeNonSolid)
+	bool m_IsFillModeNonSolidSupported{ false };			// Whether the wireframe pipeline can exist
 	VkPipelineLayout m_PipelineLayout;
 
 
@@ -311,6 +318,7 @@ private:
 	void ensureFrameBufferCapacity(Rendering::FrameResources& FrameToGrow, uint32_t RequiredInstanceCount, uint32_t RequiredIndirectCommandCount);
 	bool m_IsFrustumCullingEnabled{ true };
 	bool m_IsFrustumCullingFrozen{ false };
+	bool m_IsWireframeEnabled{ false };			// Opaque triangles drawn with m_WireframePipeline instead
 	glm::mat4 m_CullingViewProjection{ 1.0f };
 	bool m_HasWarnedAboutInvalidRenderInstances{ false };
 	std::vector<uint32_t> m_VisibleInstanceIndices;			// Reused every frame (no allocations once warmed up)

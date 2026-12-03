@@ -22,6 +22,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "Hephaestian/Assets/TerrainMesh.h"
 #include "Hephaestian/Audio/AudioEngine.h"
 
 namespace Hephaestian::Assets { struct SpriteSheet; }
@@ -111,6 +112,20 @@ struct SceneSerializationComponent
 	std::string m_TextureAssetName;		///< Texture override's name in the asset table, or empty
 	std::string m_SpriteSheetAssetName;	///< Sprite sheet's name in the asset table, or empty
 	std::string m_SoundAssetName;		///< Audio source's sound name in the asset table, or empty
+};
+
+/**
+ * @brief A point cloud's terrain drawn as triangles (the drawing itself is the ModelRendererComponent): what it was made
+ * from, so it can be saved, and the regular grid the ball simulation looks its triangle up in.
+ */
+struct TerrainMeshComponent
+{
+	std::string m_PointCloudAssetName;							///< Point cloud's name in the asset table
+	Assets::TerrainTriangulation m_Triangulation{ Assets::TerrainTriangulation::Regular };	///< Regular grid or Delaunay
+	double m_CellSizeInMetres{ 2.0 };							///< The regular grid's cell size
+	double m_MaximumEdgeLengthInMetres{ 5.0 };					///< Delaunay's longest edge kept
+	double m_MaximumFillDistanceInMetres{ 4.0 };				///< How far the regular grid fills empty cells
+	std::shared_ptr<const Assets::RegularTerrainGrid> m_RegularGrid;	///< Regular only (nullptr for Delaunay)
 };
 
 /**

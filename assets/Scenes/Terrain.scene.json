@@ -5,6 +5,7 @@
       }
    },
    "clearColour": [0.1, 0.1, 0.1],
+   "lightPosition": [-200, 600, 300],
    "entities": [
       {
          "id": "Player",
@@ -20,7 +21,20 @@
       {
          "id": "Terrain",
          "pointCloud": "Terrain",
+         "visible": false,
          "pointCloudColouring": "height",
+         "rotationInDegrees": [-90, 0, 0]
+      },
+      {
+         "id": "TerrainRegular",
+         "terrainMesh": { "pointCloud": "Terrain", "triangulation": "regular", "cellSize": 2, "maximumFillDistance": 4 },
+         "visible": true,
+         "rotationInDegrees": [-90, 0, 0]
+      },
+      {
+         "id": "TerrainDelaunay",
+         "terrainMesh": { "pointCloud": "Terrain", "triangulation": "delaunay", "maximumEdgeLength": 50 },
+         "visible": false,
          "rotationInDegrees": [-90, 0, 0]
       }
    ],

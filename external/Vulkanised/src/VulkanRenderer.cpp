@@ -851,6 +851,8 @@ void Vulkanised::VulkanRenderer::cleanup() noexcept
 	m_AdditivePipeline = VK_NULL_HANDLE;
 	vkDestroyPipeline(m_MainDevice.logicalDevice, m_PointPipeline, nullptr);
 	m_PointPipeline = VK_NULL_HANDLE;
+	vkDestroyPipeline(m_MainDevice.logicalDevice, m_WireframePipeline, nullptr);	// Ignores VK_NULL_HANDLE
+	m_WireframePipeline = VK_NULL_HANDLE;
 	if (m_PipelineLayout != VK_NULL_HANDLE)
 	{
 		vkDestroyPipelineLayout(m_MainDevice.logicalDevice, m_PipelineLayout, nullptr);
@@ -1123,6 +1125,9 @@ void Vulkanised::VulkanRenderer::createLogicalDevice()
 	vkGetPhysicalDeviceFeatures(m_MainDevice.physicalDevice, &SupportedVulkan10Features);
 	EnabledFeatures.features.largePoints = SupportedVulkan10Features.largePoints;
 	m_PointSizeInPixels = SupportedVulkan10Features.largePoints == VK_TRUE ? 2.0f : 1.0f;
+	// - Optional: polygons drawn as lines (the wireframe pipeline, a debug view; no wireframe without it)
+	EnabledFeatures.features.fillModeNonSolid = SupportedVulkan10Features.fillModeNonSolid;
+	m_IsFillModeNonSolidSupported = SupportedVulkan10Features.fillModeNonSolid == VK_TRUE;
 
 	deviceCreateInfo.pNext = &EnabledFeatures;	// Features go through pNext now (pEnabledFeatures can't express 1.2/1.3 features)
 	deviceCreateInfo.pEnabledFeatures = nullptr;
@@ -1633,6 +1638,21 @@ void Vulkanised::VulkanRenderer::createGraphicsPipeline()
 		LOGNTHROW("Failed to create the point pipeline");
 	}
 
+	// WIREFRAME PIPELINE: the opaque pipeline again (triangles, back faces culled, depth tested and written, no point size),
+	// but each triangle is rasterised as its three edges instead of filled. Used instead of the opaque pipeline while the
+	// wireframe view is on. The lines keep the lit vertex colours.
+	if (m_IsFillModeNonSolidSupported)
+	{
+		shaderStages[0].pSpecializationInfo = nullptr;
+		inputAssemblyCreateInfo.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+		rasterizerCreateInfo.polygonMode = VK_POLYGON_MODE_LINE;
+		rasterizerCreateInfo.cullMode = VK_CULL_MODE_BACK_BIT;
+		if (vkCreateGraphicsPipelines(m_MainDevice.logicalDevice, m_PipelineCache, 1, &graphicsPipelineCreateInfo, nullptr, &m_WireframePipeline) != VK_SUCCESS)
+		{
+			LOGNTHROW("Failed to create the wireframe pipeline");
+		}
+	}
+
 	// Destroy shader modules, no longer needed after pipeline created
 	vkDestroyShaderModule(m_MainDevice.logicalDevice, fragmentShaderModule, nullptr);
 	vkDestroyShaderModule(m_MainDevice.logicalDevice, vertexShaderModule, nullptr);
@@ -1981,7 +2001,7 @@ void Vulkanised::VulkanRenderer::recordCommands(Rendering::FrameResources& Frame
 	vkCmdSetViewport(CommandBuffer, 0, 1, &Viewport);
 	vkCmdSetScissor(CommandBuffer, 0, 1, &Scissor);
 
-	vkCmdBindPipeline(CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_GraphicsPipeline);
+	vkCmdBindPipeline(CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_IsWireframeEnabled ? m_WireframePipeline : m_GraphicsPipeline);	// Same layout: the sets below fit both
 
 	// BIND UNIFIED BUFFERS ONCE!
 	VkBuffer vertexBuffers[] = { m_GlobalVertexBuffer.m_Buffer };
@@ -1995,7 +2015,7 @@ void Vulkanised::VulkanRenderer::recordCommands(Rendering::FrameResources& Frame
 
 	// THE WHOLE SCENE IN ONE CALL PER PIPELINE: one indirect command per mesh (prepareFrameInstances wrote them), each drawing
 	// all of that mesh's visible instances. The GPU reads the commands from this frame's indirect buffer.
-	// - Opaque first (the opaque pipeline is already bound)
+	// - Opaque first (the opaque pipeline, or the wireframe one, is already bound)
 	if (DrawCommandCounts.m_OpaqueCommandCount > 0)
 	{
 		vkCmdDrawIndexedIndirect(CommandBuffer, FrameToRecord.m_IndirectCommandBuffer.m_Buffer, 0, DrawCommandCounts.m_OpaqueCommandCount, sizeof(VkDrawIndexedIndirectCommand));

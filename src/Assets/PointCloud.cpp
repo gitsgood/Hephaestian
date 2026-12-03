@@ -84,6 +84,43 @@ glm::dvec3 choosePointCloudOrigin(const PointCloudFileContents& PointCloud)
 	return { std::floor((MinimumCorner.x + MaximumCorner.x) * 0.5), std::floor((MinimumCorner.y + MaximumCorner.y) * 0.5), std::floor(MinimumCorner.z) };
 }
 
+std::optional<PointCloudLocalPoints> loadPointCloudLocalPoints(const std::filesystem::path& PointCloudFilePath)
+{
+	const std::optional<PointCloudFileContents> PointCloudFile = readPointCloudFile(PointCloudFilePath);	// Logs its own problems
+	if (!PointCloudFile.has_value())
+	{
+		return std::nullopt;
+	}
+
+	PointCloudLocalPoints LocalPoints{};
+	LocalPoints.m_OriginInFileCoordinates = choosePointCloudOrigin(PointCloudFile.value());
+	LocalPoints.m_FileToLocalMatrix = buildPointCloudOriginTranslationMatrix(LocalPoints.m_OriginInFileCoordinates);
+	LocalPoints.m_LocalPositions.reserve(PointCloudFile->m_Points.size());
+	LocalPoints.m_Intensities.reserve(PointCloudFile->m_Points.size());
+	LocalPoints.m_LocalMinimumCorner = glm::dvec3(std::numeric_limits<double>::max());
+	LocalPoints.m_LocalMaximumCorner = glm::dvec3(std::numeric_limits<double>::lowest());
+
+	// Every point through T(-origin), still in double: only these small local coordinates are ever turned into floats
+	for (const PointCloudFilePoint& CurrentFilePoint : PointCloudFile->m_Points)
+	{
+		const glm::dvec3 LocalPosition = glm::dvec3(LocalPoints.m_FileToLocalMatrix * glm::dvec4(CurrentFilePoint.m_X, CurrentFilePoint.m_Y, CurrentFilePoint.m_Z, 1.0));
+		LocalPoints.m_LocalPositions.push_back(LocalPosition);
+		LocalPoints.m_Intensities.push_back(CurrentFilePoint.m_Intensity);
+		LocalPoints.m_LocalMinimumCorner = glm::min(LocalPoints.m_LocalMinimumCorner, LocalPosition);
+		LocalPoints.m_LocalMaximumCorner = glm::max(LocalPoints.m_LocalMaximumCorner, LocalPosition);
+	}
+	return LocalPoints;
+}
+
+glm::vec3 calculateHeightRampColour(float RelativeHeight)
+{
+	constexpr glm::vec3 c_LowColour{ 0.05f, 0.25f, 0.05f };
+	constexpr glm::vec3 c_MiddleColour{ 0.45f, 0.30f, 0.12f };
+	constexpr glm::vec3 c_HighColour{ 0.90f, 0.88f, 0.80f };
+	const float ClampedHeight = std::clamp(RelativeHeight, 0.0f, 1.0f);
+	return ClampedHeight < 0.5f ? glm::mix(c_LowColour, c_MiddleColour, ClampedHeight * 2.0f) : glm::mix(c_MiddleColour, c_HighColour, (ClampedHeight - 0.5f) * 2.0f);
+}
+
 glm::dmat4 buildPointCloudOriginTranslationMatrix(const glm::dvec3& OriginInFileCoordinates)
 {
 	// [1 0 0 -ox]

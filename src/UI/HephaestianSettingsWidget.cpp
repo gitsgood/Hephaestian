@@ -340,6 +340,18 @@ void HephaestianSettingsWidget::drawRendererStatisticsSection()
 	{
 		m_Renderer.setFrustumCullingFrozen(IsFrustumCullingFrozen);
 	}
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!m_Renderer.isWireframeSupported());
+	bool IsWireframeEnabled = m_Renderer.isWireframeEnabled();
+	if (ImGui::Checkbox("Wireframe", &IsWireframeEnabled))
+	{
+		m_Renderer.setWireframeEnabled(IsWireframeEnabled);
+	}
+	ImGui::EndDisabled();
+	if (!m_Renderer.isWireframeSupported())
+	{
+		ImGui::SetItemTooltip("This GPU can't draw polygons as lines (no fillModeNonSolid).");
+	}
 
 	constexpr double c_BytesPerMegabyte{ 1024.0 * 1024.0 };
 	const Vulkanised::Rendering::GpuMemoryStatistics MemoryStatistics = m_Renderer.getGpuMemoryStatistics();
