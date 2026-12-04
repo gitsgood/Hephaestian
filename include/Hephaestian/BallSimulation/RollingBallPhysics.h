@@ -55,6 +55,8 @@
  *  5. p_{k+1} = p_k + v_k dt                                                             (eq. 9.17)
  *     or, as the comparison option, with the average velocity of the step (notes 9.5, right after eq. 9.17):
  *     p_{k+1} = p_k + (v_k + v_{k+1}) / 2 dt = p_k + v_k dt + 1/2 a dt^2  (exact while a is constant).
+ *  6. Static obstacles (task 2.4): if the new centre is within r of an obstacle, the velocity is reflected (eq. 9.18) and
+ *     the centre moved back out (notes 9.7, details in StaticObstacle.h).
  *  If the new centre isn't over the terrain anymore, the ball stops where it was instead (exam decision: it stops at the edge).
  *
  * Steps 6 and 7 of 9.6 (the ball's rotation) only change how it looks, not where it goes, and aren't part of this file.
@@ -72,6 +74,7 @@
 
 #include "Hephaestian/Assets/TerrainMesh.h"
 #include "Hephaestian/BallSimulation/FrictionArea.h"
+#include "Hephaestian/BallSimulation/StaticObstacle.h"
 #include "Hephaestian/BallSimulation/TerrainSurfaceQuery.h"
 
 namespace Hephaestian::BallSimulation
@@ -126,6 +129,7 @@ struct RollingBallStepEvents
 	bool m_HasRolledOntoNewTriangle{ false };	///< Step 2's collision with the new triangle happened (eqs. 9.29, 9.18)
 	bool m_HasStoppedAtTerrainEdge{ false };	///< The step would have left the terrain: the ball stopped
 	bool m_HasComeToRest{ false };				///< Static friction started holding the ball still this step (task 2.3)
+	std::optional<std::size_t> m_HitObstacleIndex;	///< The obstacle the ball bounced off this step (task 2.4), index in the list given to the step
 };
 
 /**
@@ -195,11 +199,12 @@ struct RollingBallStepEvents
  * @param Integration How the position is updated (step 5).
  * @param BaseFriction The ball's coefficients outside every friction area.
  * @param FrictionAreas The terrain's friction areas (scene file order).
+ * @param Obstacles The terrain's static obstacles (task 2.4).
  * @param GravitationalAcceleration g (m/s^2).
  * @return What happened.
  */
 RollingBallStepEvents stepRollingBall(RollingBallState& State, const Assets::RegularTerrainGrid& Grid, double RadiusInMetres, double TimeStepInSeconds,
-	PositionIntegration Integration, const FrictionCoefficients& BaseFriction, std::span<const FrictionArea> FrictionAreas,
+	PositionIntegration Integration, const FrictionCoefficients& BaseFriction, std::span<const FrictionArea> FrictionAreas, std::span<const StaticObstacle> Obstacles,
 	double GravitationalAcceleration = c_GravitationalAccelerationInMetresPerSecondSquared);
 
 }

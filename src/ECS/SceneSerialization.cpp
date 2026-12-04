@@ -512,6 +512,23 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 			NewArea.m_IsOverlayVisibleAtLoad = EntityDescription.m_IsVisible.value_or(true);
 			m_Registry.emplace<BallSimulation::FrictionAreaComponent>(NewEntity, NewArea);
 		}
+
+		// Task 2.4: a static obstacle on its parent terrain. Placed (z and scale) below, once its parent is attached.
+		if (EntityDescription.m_Obstacle.has_value())
+		{
+			const std::array<double, 3>& ObstacleSize = EntityDescription.m_Obstacle->m_SizeInMetres;
+			BallSimulation::StaticObstacleComponent NewObstacle{};
+			NewObstacle.m_SizeInMetres = glm::max(glm::dvec3(ObstacleSize[0], ObstacleSize[1], ObstacleSize[2]), glm::dvec3(0.01));
+			m_Registry.emplace<BallSimulation::StaticObstacleComponent>(NewEntity, NewObstacle);
+			if (!m_Registry.all_of<Components::ModelRendererComponent>(NewEntity))
+			{
+				// Drawn as a cube unless the entity asked for something else (written back as "primitive": "cube")
+				Components::ModelRendererComponent& ObstacleRenderer = m_Registry.emplace<Components::ModelRendererComponent>(NewEntity,
+					AssetLibraryToLoadFrom.getOrCreatePrimitiveModel(Assets::PrimitiveShape::Cube));
+				ObstacleRenderer.m_IsVisible = EntityDescription.m_IsVisible.value_or(true);
+				SerializationRecord.m_PrimitiveShapeName = "cube";
+			}
+		}
 	}
 	if (m_Registry.view<Components::AudioListenerComponent>().size() > 1)
 	{
@@ -537,6 +554,37 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 			continue;
 		}
 		attachEntityToParent(FoundChild->second, FoundParent->second);	// Refuses (and logs) cycles
+	}
+
+	// Task 2.4: stand every obstacle on its terrain (needs the parent, hence after step 3): bottom below the lowest terrain
+	// under it, top "size" z above the highest, drawn as the unit cube scaled to that
+	for (const auto [ObstacleEntity, Obstacle, ObstacleTransform] : m_Registry.view<BallSimulation::StaticObstacleComponent, Components::TransformComponent>().each())
+	{
+		const std::string& ObstacleName = m_Registry.get<Components::NameComponent>(ObstacleEntity).m_EntityName;
+		const auto* ObstacleParent = m_Registry.try_get<Components::ParentEntityComponent>(ObstacleEntity);
+		const auto* ParentTerrain = ObstacleParent != nullptr ? m_Registry.try_get<Components::TerrainMeshComponent>(ObstacleParent->m_ParentEntity) : nullptr;
+		if (ParentTerrain == nullptr || ParentTerrain->m_RegularGrid == nullptr)
+		{
+			LOGW("Scene {}: obstacle '{}' needs a parent with a \"terrainMesh\" using the \"regular\" triangulation: no ball will hit it.", SceneFilePath.filename().string(), ObstacleName);
+			continue;
+		}
+
+		const BallSimulation::StaticObstacle ObstacleForPhysics = BallSimulation::makeStaticObstacle(Obstacle, ObstacleTransform);
+		const std::optional<glm::dvec2> TerrainHeightRange = BallSimulation::findTerrainHeightRangeUnderObstacle(*ParentTerrain->m_RegularGrid, ObstacleForPhysics);
+		if (!TerrainHeightRange.has_value())
+		{
+			LOGW("Scene {}: obstacle '{}' at ({:.2f}, {:.2f}) isn't over its terrain: left where the scene file puts it.", SceneFilePath.filename().string(), ObstacleName,
+				ObstacleForPhysics.m_CentreXY.x, ObstacleForPhysics.m_CentreXY.y);
+			continue;
+		}
+
+		const double BottomHeight = TerrainHeightRange->x - BallSimulation::c_ObstacleSinkDepthInMetres;
+		const double TopHeight = TerrainHeightRange->y + Obstacle.m_SizeInMetres.z;
+		ObstacleTransform.m_LocalPosition.z = static_cast<float>(0.5 * (BottomHeight + TopHeight));
+		ObstacleTransform.m_LocalScale = glm::vec3(static_cast<float>(Obstacle.m_SizeInMetres.x), static_cast<float>(Obstacle.m_SizeInMetres.y), static_cast<float>(TopHeight - BottomHeight));
+		Obstacle.m_HasBeenPlaced = true;
+		LOG("Obstacle '{}': {} x {} m at ({:.2f}, {:.2f}), turned {:.1f} degrees, from z {:.2f} to {:.2f}.", ObstacleName, Obstacle.m_SizeInMetres.x, Obstacle.m_SizeInMetres.y,
+			ObstacleForPhysics.m_CentreXY.x, ObstacleForPhysics.m_CentreXY.y, glm::degrees(ObstacleForPhysics.m_AngleAroundVerticalInRadians), BottomHeight, TopHeight);
 	}
 
 	// Task 2.3: mark every friction area on its terrain (needs the parent, hence after step 3)
@@ -796,6 +844,11 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 		{
 			EntityDescription.m_FrictionArea = BallSimulation::SceneFileFrictionAreaBlock{ FrictionArea->m_RadiusInMetres, FrictionArea->m_Coefficients.m_StaticCoefficient,
 				FrictionArea->m_Coefficients.m_KineticCoefficient, convertVectorToArrayForSceneFile(FrictionArea->m_OverlayColour) };
+		}
+		if (const auto* Obstacle = m_Registry.try_get<BallSimulation::StaticObstacleComponent>(CurrentEntity))
+		{
+			// Position z and scale are recomputed at load anyway (automatic placement), only "size" matters
+			EntityDescription.m_Obstacle = BallSimulation::SceneFileStaticObstacleBlock{ { Obstacle->m_SizeInMetres.x, Obstacle->m_SizeInMetres.y, Obstacle->m_SizeInMetres.z } };
 		}
 
 		SceneFileToWrite.m_Entities.push_back(std::move(EntityDescription));

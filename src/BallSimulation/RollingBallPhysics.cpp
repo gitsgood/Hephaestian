@@ -85,7 +85,8 @@ glm::dvec3 calculateKineticFrictionAcceleration(const glm::dvec3& MotionUnitDire
 }
 
 RollingBallStepEvents stepRollingBall(RollingBallState& State, const Assets::RegularTerrainGrid& Grid, double RadiusInMetres, double TimeStepInSeconds,
-	PositionIntegration Integration, const FrictionCoefficients& BaseFriction, std::span<const FrictionArea> FrictionAreas, double GravitationalAcceleration)
+	PositionIntegration Integration, const FrictionCoefficients& BaseFriction, std::span<const FrictionArea> FrictionAreas, std::span<const StaticObstacle> Obstacles,
+	double GravitationalAcceleration)
 {
 	RollingBallStepEvents Events{};
 	if (State.m_IsStopped)
@@ -164,7 +165,19 @@ RollingBallStepEvents stepRollingBall(RollingBallState& State, const Assets::Reg
 
 	// 5. Position (eq. 9.17, or with the step's average velocity)
 	const glm::dvec3 VelocityUsedForPosition = Integration == PositionIntegration::AverageVelocity ? 0.5 * (State.m_Velocity + NextVelocity) : State.m_Velocity;
-	const glm::dvec3 NextCentrePosition = State.m_CentrePosition + VelocityUsedForPosition * TimeStepInSeconds;
+	glm::dvec3 NextCentrePosition = State.m_CentrePosition + VelocityUsedForPosition * TimeStepInSeconds;
+
+	// 6. Static obstacles (task 2.4, notes 9.7): detect at the new position, respond with eq. 9.18 and a position correction
+	for (std::size_t CurrentObstacleIndex{ 0 }; CurrentObstacleIndex < Obstacles.size(); ++CurrentObstacleIndex)
+	{
+		if (const std::optional<ObstacleContact> Contact = detectObstacleContact(NextCentrePosition, RadiusInMetres, Obstacles[CurrentObstacleIndex]))
+		{
+			if (respondToObstacleContact(NextCentrePosition, NextVelocity, RadiusInMetres, Contact.value(), NewUnitNormal))
+			{
+				Events.m_HitObstacleIndex = CurrentObstacleIndex;
+			}
+		}
+	}
 
 	// Off the terrain: the ball stops at the edge, where it was before this step
 	if (!findTerrainTriangleUnderPoint(Grid, glm::dvec2(NextCentrePosition)).has_value())

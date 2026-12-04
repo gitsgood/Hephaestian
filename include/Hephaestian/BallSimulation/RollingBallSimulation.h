@@ -17,12 +17,13 @@
  * With "log": true each ball writes one row per time step, from step 0 (the start, at rest) on:
  *     step, time, x, y, z, vx, vy, vz, speed, ax, ay, az, triangle, staticFriction, kineticFriction, event
  * in the terrain's local frame (metres, seconds). staticFriction and kineticFriction are the coefficients of the step's
- * triangle (task 2.3). "event" is "newTriangle" (eqs. 9.29 and 9.18 were applied), "atRest" (static friction started
- * holding the ball still) or "stoppedAtEdge".
+ * triangle (task 2.3). "event" is "newTriangle" (eqs. 9.29 and 9.18 were applied), "hitObstacle:<name>" (the ball bounced
+ * off that obstacle, task 2.4), "atRest" (static friction started holding the ball still) or "stoppedAtEdge"; several in one
+ * step are separated by ';'.
  *
- * FRICTION AREAS (task 2.3)
- * Every update, the "frictionArea" entities are gathered per parent terrain (centre = their position), in registry order,
- * which is the scene file's order for a loaded scene; each ball then gets its own terrain's list. The first lines start with '#' and say what was simulated (scene, ball, radius, dt, g, integration,
+ * FRICTION AREAS (task 2.3) AND OBSTACLES (task 2.4)
+ * Every update, the "frictionArea" and "obstacle" entities are gathered per parent terrain (from their transforms), in
+ * registry order, which is the scene file's order for a loaded scene; each ball then gets its own terrain's lists. The first lines start with '#' and say what was simulated (scene, ball, radius, dt, g, integration,
  * frame). Debug builds write to <repo>/BallSimulationLogs, Release builds (which don't know where the repo is) to
  * BallSimulationLogs next to the executable. One file per ball and run: <scene>_<ball>_<date>_<time>.csv.
  */
@@ -41,6 +42,7 @@
 #include <glm/glm.hpp>
 
 #include "Hephaestian/BallSimulation/RollingBallPhysics.h"
+#include "Hephaestian/ECS/Components.h"
 
 namespace Hephaestian::BallSimulation
 {
@@ -102,12 +104,22 @@ private:
 	 * @param BallEntity The ball.
 	 * @param Ball Its component (after the step).
 	 * @param Events What happened in the step.
+	 * @param HitObstacleName The obstacle's name if the ball bounced off one (task 2.4), otherwise empty.
 	 */
-	void writeLogRow(entt::entity BallEntity, const RollingBallComponent& Ball, const RollingBallStepEvents& Events);
+	void writeLogRow(entt::entity BallEntity, const RollingBallComponent& Ball, const RollingBallStepEvents& Events, std::string_view HitObstacleName);
 
 	double m_AccumulatedTimeInSeconds{ 0.0 };	///< Real time not simulated yet (less than one step after each update)
 	std::unordered_map<entt::entity, std::unique_ptr<std::ofstream>> m_LogFilesByBall;	///< Open logs
 };
+
+/**
+ * @brief An obstacle entity as the physics sees it (task 2.4): centre = its position, half sizes = half its "size", angle
+ * = where its rotation turns the x axis, seen from above.
+ * @param ObstacleComponent Its "obstacle" block.
+ * @param ObstacleTransform Its transform (local to the terrain).
+ * @return The box.
+ */
+[[nodiscard]] StaticObstacle makeStaticObstacle(const StaticObstacleComponent& ObstacleComponent, const Components::TransformComponent& ObstacleTransform);
 
 /**
  * @brief Where trajectory logs go: <repo>/BallSimulationLogs in Debug builds, BallSimulationLogs next to the exe otherwise.

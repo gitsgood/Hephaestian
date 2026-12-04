@@ -1,6 +1,6 @@
 /**
  * @file RollingBallSceneBlock.h
- * @brief The scene file's "rollingBall" (task 2.1) and "frictionArea" (task 2.3) blocks. Plain data read and written by
+ * @brief The scene file's "rollingBall" (task 2.1), "frictionArea" (task 2.3) and "obstacle" (task 2.4) blocks. Plain data read and written by
  * glaze, like ECS/SceneFile.h.
  *
  * A rolling ball is an entity that is a CHILD of a "terrainMesh" entity with the "regular" triangulation: its "position" is
@@ -51,6 +51,14 @@ struct SceneFileFrictionAreaBlock
 	std::array<float, 3> m_Colour{ 0.85f, 0.35f, 0.15f };			///< "colour": the marking's colour (RGB, 0 to 1)
 };
 
+/**
+ * @brief "obstacle": an upright box on the parent terrain that the ball bounces off (task 2.4, see StaticObstacle.h).
+ */
+struct SceneFileStaticObstacleBlock
+{
+	std::array<double, 3> m_SizeInMetres{ 2.0, 0.5, 1.0 };			///< "size": footprint x and y, and z = height above the highest terrain under it (metres)
+};
+
 }
 
 /// @cond GLAZE_META
@@ -76,6 +84,14 @@ struct glz::meta<Hephaestian::BallSimulation::SceneFileFrictionAreaBlock>
 		"staticFriction", &T::m_StaticFrictionCoefficient,
 		"kineticFriction", &T::m_KineticFrictionCoefficient,
 		"colour", &T::m_Colour);
+};
+
+template <>
+struct glz::meta<Hephaestian::BallSimulation::SceneFileStaticObstacleBlock>
+{
+	using T = Hephaestian::BallSimulation::SceneFileStaticObstacleBlock;
+	static constexpr auto value = glz::object(
+		"size", &T::m_SizeInMetres);
 };
 /// @endcond
 
