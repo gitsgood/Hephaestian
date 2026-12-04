@@ -1,0 +1,114 @@
+/**
+ * @file RollingBallSimulation.h
+ * @brief Task 2.1 in the engine: the rolling ball component, the fixed time step, and the trajectory log.
+ *
+ * FIXED TIME STEP
+ * The physics always advances by the same dt = 1/120 s (c_FixedTimeStepInSeconds), whatever the frame rate: the frame's
+ * time is added to an accumulator, and as many whole steps as fit are taken (at most c_MaximumStepsPerFrame, so a long
+ * frame, e.g. while loading, can't make it fall further and further behind). The same start then always gives the same
+ * trajectory, on any computer, at any FPS. Every ball steps together, in lockstep (ball-ball collisions, task 2.5, need that).
+ *
+ * WHERE THE BALL IS
+ * The ball entity is a child of its terrain entity (see RollingBallSceneBlock.h), so the simulation's position (terrain's
+ * local frame, z up) is written straight into the ball's TransformComponent: the terrain's own transform (the -90 degree
+ * rotation around x) takes it to the engine's y-up world like the terrain's vertices.
+ *
+ * TRAJECTORY LOG (CSV)
+ * With "log": true each ball writes one row per time step, from step 0 (the start, at rest) on:
+ *     step, time, x, y, z, vx, vy, vz, speed, ax, ay, az, triangle, event
+ * in the terrain's local frame (metres, seconds). "event" is "newTriangle" (eqs. 9.29 and 9.18 were applied) or
+ * "stoppedAtEdge". The first lines start with '#' and say what was simulated (scene, ball, radius, dt, g, integration,
+ * frame). Debug builds write to <repo>/BallSimulationLogs, Release builds (which don't know where the repo is) to
+ * BallSimulationLogs next to the executable. One file per ball and run: <scene>_<ball>_<date>_<time>.csv.
+ */
+#ifndef HEPHAESTIAN_BALLSIMULATION_ROLLINGBALLSIMULATION_H
+#define HEPHAESTIAN_BALLSIMULATION_ROLLINGBALLSIMULATION_H
+
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+
+#include <entt/entt.hpp>
+#include <glm/glm.hpp>
+
+#include "Hephaestian/BallSimulation/RollingBallPhysics.h"
+
+namespace Hephaestian::BallSimulation
+{
+
+constexpr double c_FixedTimeStepInSeconds{ 1.0 / 120.0 };	///< dt of every physics step
+constexpr std::uint32_t c_MaximumStepsPerFrame{ 8 };		///< Steps beyond this in one frame are dropped (the ball slows down instead of freezing the program)
+
+/**
+ * @brief A ball rolling on its parent terrain (the parent needs a Components::TerrainMeshComponent with a regular grid).
+ */
+struct RollingBallComponent
+{
+	// What the scene file says (kept as is, so saving writes the same scene back)
+	double m_RadiusInMetres{ 0.25 };								///< r
+	glm::dvec3 m_StartPosition{ 0.0 };								///< The scene file's "position" (only x and y are used)
+	glm::dvec3 m_InitialVelocity{ 0.0 };							///< v0
+	PositionIntegration m_Integration{ PositionIntegration::NotesEuler };	///< Step 5's formula
+	bool m_IsLoggingEnabled{ true };								///< Write the trajectory CSV
+
+	// While simulating
+	RollingBallState m_State;										///< p, v, a, triangle
+	bool m_HasBeenPlaced{ false };									///< Put on the terrain yet (done at its first step, once the parent is known)
+	bool m_HasFailedToPlace{ false };								///< No terrain under it: it never moves (warned once)
+	std::uint64_t m_StepCount{ 0 };									///< Steps taken since it was placed
+};
+
+/**
+ * @brief Steps every rolling ball of a scene with the fixed time step, and writes their logs. One per Scene.
+ */
+class RollingBallSimulation
+{
+public:
+	/**
+	 * @brief Takes as many fixed steps as the frame's time allows, for every ball, then moves their transforms.
+	 * @param Registry The scene's entities.
+	 * @param FrameTimeInSeconds The real time since the last frame.
+	 * @param SceneName The loaded scene's file name without extension (for the log file names).
+	 */
+	void update(entt::registry& Registry, double FrameTimeInSeconds, std::string_view SceneName);
+
+	/**
+	 * @brief Forgets everything (the scene is being cleared or reloaded): closes the logs, empties the accumulator.
+	 */
+	void reset();
+
+private:
+	/**
+	 * @brief Puts a ball on its terrain (first step), opens its log and writes step 0.
+	 * @param Registry The scene's entities.
+	 * @param BallEntity The ball.
+	 * @param Ball Its component.
+	 * @param SceneName For the log's file name.
+	 */
+	void placeBall(entt::registry& Registry, entt::entity BallEntity, RollingBallComponent& Ball, std::string_view SceneName);
+
+	/**
+	 * @brief Writes one CSV row for a ball, if it logs.
+	 * @param BallEntity The ball.
+	 * @param Ball Its component (after the step).
+	 * @param Events What happened in the step.
+	 */
+	void writeLogRow(entt::entity BallEntity, const RollingBallComponent& Ball, const RollingBallStepEvents& Events);
+
+	double m_AccumulatedTimeInSeconds{ 0.0 };	///< Real time not simulated yet (less than one step after each update)
+	std::unordered_map<entt::entity, std::unique_ptr<std::ofstream>> m_LogFilesByBall;	///< Open logs
+};
+
+/**
+ * @brief Where trajectory logs go: <repo>/BallSimulationLogs in Debug builds, BallSimulationLogs next to the exe otherwise.
+ * @return The folder (not necessarily created yet).
+ */
+[[nodiscard]] std::filesystem::path getBallSimulationLogDirectory();
+
+}
+
+#endif // !HEPHAESTIAN_BALLSIMULATION_ROLLINGBALLSIMULATION_H

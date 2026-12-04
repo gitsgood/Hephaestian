@@ -18,6 +18,7 @@
 #include <Vulkanised/VulkanRenderer.h>
 
 #include "Hephaestian/Audio/AudioEngine.h"
+#include "Hephaestian/BallSimulation/RollingBallSimulation.h"
 #include "Hephaestian/ECS/SceneFile.h"
 #include "Hephaestian/Input/InputManager.h"
 
@@ -231,6 +232,7 @@ private:
 	std::filesystem::path m_LoadedSceneFilePath;		///< See getLoadedSceneFilePath
 	SceneFile::SceneFileAssetTable m_SceneAssetTable;	///< The file's asset names and paths
 	SceneEnvironmentOverrides m_EnvironmentOverrides;	///< See getEnvironmentOverrides
+	BallSimulation::RollingBallSimulation m_RollingBallSimulation;	///< Task 2: steps the rolling balls with a fixed time step
 
 	Audio::AudioEngine* m_AudioEngine{ nullptr };	///< Set once by setAudioEngine: sources need it to stop when their entity goes
 	/**

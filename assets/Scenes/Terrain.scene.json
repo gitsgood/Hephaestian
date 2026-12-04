@@ -33,9 +33,17 @@
       },
       {
          "id": "TerrainDelaunay",
+         "position": [200, 0, 200],
          "terrainMesh": { "pointCloud": "Terrain", "triangulation": "delaunay", "maximumEdgeLength": 50 },
-         "visible": false,
+         "visible": true,
          "rotationInDegrees": [-90, 0, 0]
+      },
+      {
+         "id": "Ball",
+         "parent": "TerrainRegular",
+         "position": [100, 5, 0],
+         "primitive": "sphere",
+         "rollingBall": { "radius": 4, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true }
       }
    ],
    "activeCamera": "PlayerCamera"

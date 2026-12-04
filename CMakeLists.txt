@@ -87,6 +87,11 @@ set(SOURCES
     include/Hephaestian/Assets/SpriteSheet.h                    src/Assets/SpriteSheet.cpp
     include/Hephaestian/Assets/PointCloud.h                     src/Assets/PointCloud.cpp
     include/Hephaestian/Assets/TerrainMesh.h                    src/Assets/TerrainMesh.cpp
+    # Task 2 (VSIM101 exam): the rolling ball
+    include/Hephaestian/BallSimulation/RollingBallSceneBlock.h
+    include/Hephaestian/BallSimulation/TerrainSurfaceQuery.h   src/BallSimulation/TerrainSurfaceQuery.cpp
+    include/Hephaestian/BallSimulation/RollingBallPhysics.h    src/BallSimulation/RollingBallPhysics.cpp
+    include/Hephaestian/BallSimulation/RollingBallSimulation.h src/BallSimulation/RollingBallSimulation.cpp
     include/Hephaestian/ECS/Systems/TransformHierarchySystem.h  src/ECS/Systems/TransformHierarchySystem.cpp
     include/Hephaestian/ECS/Systems/MovementSystems.h           src/ECS/Systems/MovementSystems.cpp
     include/Hephaestian/ECS/Systems/CameraSystem.h              src/ECS/Systems/CameraSystem.cpp

@@ -16,6 +16,7 @@
 #include <Vulkanised/utils/FileUtils.h>
 
 #include "Hephaestian/Assets/AssetLibrary.h"
+#include "Hephaestian/BallSimulation/RollingBallSimulation.h"
 #include "Hephaestian/Core/HashMap.h"
 #include "Hephaestian/ECS/Components.h"
 #include "Hephaestian/ECS/Systems/SpriteSystems.h"
@@ -124,6 +125,7 @@ void Scene::clear()
 	m_LoadedSceneFilePath.clear();
 	m_SceneAssetTable = {};
 	m_EnvironmentOverrides = {};
+	m_RollingBallSimulation.reset();
 }
 
 bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets::AssetLibrary& AssetLibraryToLoadFrom)
@@ -447,6 +449,27 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 		{
 			m_Registry.emplace<Components::AudioListenerComponent>(NewEntity);
 		}
+
+		// Task 2.1: a ball rolling on its parent terrain (BallSimulation/). It's put on the terrain at its first step, once its
+		// parent is attached.
+		if (EntityDescription.m_RollingBall.has_value())
+		{
+			const BallSimulation::SceneFileRollingBallBlock& BallDescription = EntityDescription.m_RollingBall.value();
+			BallSimulation::RollingBallComponent NewBall{};
+			NewBall.m_RadiusInMetres = std::max(BallDescription.m_RadiusInMetres, 0.001);
+			NewBall.m_StartPosition = glm::dvec3(EntityDescription.m_Position[0], EntityDescription.m_Position[1], EntityDescription.m_Position[2]);
+			NewBall.m_InitialVelocity = glm::dvec3(BallDescription.m_InitialVelocity[0], BallDescription.m_InitialVelocity[1], BallDescription.m_InitialVelocity[2]);
+			NewBall.m_IsLoggingEnabled = BallDescription.m_IsLoggingEnabled;
+			if (const std::optional<BallSimulation::PositionIntegration> ParsedIntegration = BallSimulation::parsePositionIntegrationName(BallDescription.m_IntegrationName))
+			{
+				NewBall.m_Integration = ParsedIntegration.value();
+			}
+			else
+			{
+				LOGW("Scene {}: entity '{}' asks for an unknown integration '{}' (notes or averageVelocity): using notes.", SceneFilePath.filename().string(), SceneIdentifier, BallDescription.m_IntegrationName);
+			}
+			m_Registry.emplace<BallSimulation::RollingBallComponent>(NewEntity, NewBall);
+		}
 	}
 	if (m_Registry.view<Components::AudioListenerComponent>().size() > 1)
 	{
@@ -682,6 +705,14 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 		if (const auto* ConstantRotation = m_Registry.try_get<Components::ConstantRotationComponent>(CurrentEntity))
 		{
 			EntityDescription.m_ConstantRotation = SceneFile::SceneFileConstantRotationBlock{ convertVectorToArrayForSceneFile(ConstantRotation->m_RotationAxis), ConstantRotation->m_RotationSpeedInDegreesPerSecond };
+		}
+		if (const auto* RollingBall = m_Registry.try_get<BallSimulation::RollingBallComponent>(CurrentEntity))
+		{
+			// The ball's start, not where it has rolled to: saving keeps the scene's starting conditions
+			EntityDescription.m_Position = { static_cast<float>(RollingBall->m_StartPosition.x), static_cast<float>(RollingBall->m_StartPosition.y), static_cast<float>(RollingBall->m_StartPosition.z) };
+			EntityDescription.m_RollingBall = BallSimulation::SceneFileRollingBallBlock{ RollingBall->m_RadiusInMetres,
+				{ RollingBall->m_InitialVelocity.x, RollingBall->m_InitialVelocity.y, RollingBall->m_InitialVelocity.z },
+				std::string(BallSimulation::getPositionIntegrationName(RollingBall->m_Integration)), RollingBall->m_IsLoggingEnabled };
 		}
 
 		SceneFileToWrite.m_Entities.push_back(std::move(EntityDescription));

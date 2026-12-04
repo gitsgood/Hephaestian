@@ -139,6 +139,7 @@ void Scene::updateSimulation(const InputManager& Input, const HephaestianSetting
 	Systems::updateFreeFlyMovementControllers(m_Registry, Input, ControlScheme, DeltaTimeInSeconds);
 	Systems::updateConstantRotations(m_Registry, DeltaTimeInSeconds);
 	Systems::updateSpriteAnimations(m_Registry, DeltaTimeInSeconds);
+	m_RollingBallSimulation.update(m_Registry, DeltaTimeInSeconds, m_LoadedSceneFilePath.stem().stem().string());	// Task 2: fixed steps inside ("X.scene.json" -> "X")
 
 	++m_CurrentSimulationFrameNumber;
 	Systems::updateWorldTransformsFromHierarchy(m_Registry, m_CurrentSimulationFrameNumber);

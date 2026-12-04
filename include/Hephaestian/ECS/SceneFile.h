@@ -56,6 +56,8 @@
 
 #include "glaze/glaze.hpp"
 
+#include "Hephaestian/BallSimulation/RollingBallSceneBlock.h"
+
 /**
  * @brief The scene file's structs, read and written by glaze.
  */
@@ -196,6 +198,7 @@ struct SceneFileEntity
 	std::optional<SceneFileSpriteAnimationBlock> m_SpriteAnimation;		///< "spriteAnimation"
 	std::optional<SceneFileAudioBlock> m_Audio;							///< "audio"
 	std::optional<SceneFileAudioListenerBlock> m_AudioListener;			///< "audioListener"
+	std::optional<BallSimulation::SceneFileRollingBallBlock> m_RollingBall;	///< "rollingBall": task 2.1 (see BallSimulation/RollingBallSceneBlock.h)
 };
 
 /**
@@ -333,7 +336,8 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileEntity>
 		"sprite", &T::m_Sprite,
 		"spriteAnimation", &T::m_SpriteAnimation,
 		"audio", &T::m_Audio,
-		"audioListener", &T::m_AudioListener);
+		"audioListener", &T::m_AudioListener,
+		"rollingBall", &T::m_RollingBall);
 };
 
 template <>
