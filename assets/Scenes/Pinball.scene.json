@@ -1,0 +1,107 @@
+{
+   "assets": {
+      "pointClouds": {
+         "PinballTable": "BallSimulation/PinballTable.json"
+      },
+      "sounds": {
+         "Blood": "Audio/Blood Of The Past.mp3"
+      }
+   },
+   "clearColour": [0.1, 0.1, 0.1],
+   "lightPosition": [-5, 30, 10],
+   "entities": [
+      {
+         "id": "Player",
+         "position": [0, 14, 22],
+         "rotationInDegrees": [-32, 0, 0],
+         "freeFlyController": { "movementSpeed": 6, "sprintMultiplier": 4, "mouseSensitivity": 0.0025 }
+      },
+      {
+         "id": "Soundtrack",
+         "audio": {
+            "sound": "Blood",
+            "volume": 0.6,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": false
+         }
+      },
+      {
+         "id": "PlayerCamera",
+         "parent": "Player",
+         "camera": { "verticalFieldOfViewInDegrees": 60, "nearClippingPlane": 0.05, "farClippingPlane": 500 }
+      },
+      {
+         "id": "Table",
+         "terrainMesh": { "pointCloud": "PinballTable", "triangulation": "regular", "cellSize": 1, "maximumFillDistance": 2 },
+         "rotationInDegrees": [-90, 0, 0]
+      },
+      {
+         "id": "Ball",
+         "parent": "Table",
+         "position": [0, -10, 0],
+         "primitive": "sphere",
+         "rollingBall": { "radius": 0.3, "initialVelocity": [1, 6.5, 0], "integration": "notes", "log": true, "mass": 1, "colour": [0.01, 0.01, 0.01], "trace": { "degree": 2, "stepsPerSample": 12 }, "boostImpulse": 1 }
+      },
+      {
+         "id": "Goal",
+         "parent": "Table",
+         "position": [3.5, 9, 0],
+         "frictionArea": { "radius": 1.2, "staticFriction": 6.9, "kineticFriction": 6.9, "colour": [0.2, 0.75, 0.3] }
+      },
+      {
+         "id": "LeftWall",
+         "parent": "Table",
+         "position": [-5.3, 0, 0],
+         "obstacle": { "size": [0.4, 23, 0.6] }
+      },
+      {
+         "id": "RightWall",
+         "parent": "Table",
+         "position": [5.3, 0, 0],
+         "obstacle": { "size": [0.4, 23, 0.6] }
+      },
+      {
+         "id": "BackWall",
+         "parent": "Table",
+         "position": [0, 11.3, 0],
+         "obstacle": { "size": [11, 0.4, 0.6] }
+      },
+      {
+         "id": "FrontWall",
+         "parent": "Table",
+         "position": [0, -11.3, 0],
+         "obstacle": { "size": [11, 0.4, 0.6] }
+      },
+      {
+         "id": "BumperLeft",
+         "parent": "Table",
+         "position": [-2.5, 2, 0],
+         "rotationInDegrees": [0, 0, 45],
+         "obstacle": { "size": [1, 1, 0.6] }
+      },
+      {
+         "id": "BumperRight",
+         "parent": "Table",
+         "position": [2.5, 2, 0],
+         "rotationInDegrees": [0, 0, 45],
+         "obstacle": { "size": [1, 1, 0.6] }
+      },
+      {
+         "id": "BumperTop",
+         "parent": "Table",
+         "position": [0, 6, 0],
+         "rotationInDegrees": [0, 0, 45],
+         "obstacle": { "size": [1, 1, 0.6] }
+      },
+      {
+         "id": "GoalGuard",
+         "parent": "Table",
+         "position": [2.2, 7.6, 0],
+         "rotationInDegrees": [0, 0, -30],
+         "obstacle": { "size": [2, 0.3, 0.6] }
+      }
+   ],
+   "activeCamera": "PlayerCamera"
+}

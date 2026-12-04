@@ -58,6 +58,30 @@
  *  6. Static obstacles (task 2.4): if the new centre is within r of an obstacle, the velocity is reflected (eq. 9.18) and
  *     the centre moved back out (notes 9.7, details in StaticObstacle.h).
  *  If the new centre isn't over the terrain anymore, the ball stops where it was instead (exam decision: it stops at the edge).
+ *  7. Cliffs (task 2.7, see CLIFFS below): if the new centre is over a cliff triangle the ball is moving into, it bounces
+ *     off it instead of moving.
+ *
+ * CLIFFS (task 2.7, our own extension; the response is the obstacle's, notes 9.7 and eq. 9.18)
+ * Step 2 treats every crossing as rolling over an edge, so a ball reaching a steep wall of the terrain (a quarry's face)
+ * would simply roll up it. Here, a triangle is a CLIFF when its steepness alpha = arccos(nz) is more than the ball's cliff
+ * angle ("cliffAngle" in the scene file, 60 degrees by default). When a step would take the centre from a triangle that is
+ * not a cliff onto a different triangle that is one, and the velocity points into that cliff (v . n_cliff < 0):
+ *  - the ball doesn't move this step (p_{k+1} = p_k),
+ *  - its velocity is reflected (eq. 9.18) in the cliff's normal projected into the current triangle's plane (as for an
+ *    obstacle's wall, StaticObstacle.h), which keeps it in that plane at the same speed: v_after = v - 2 (v . c) c, with
+ *    c = (n_cliff - (n_cliff . m) m) / |...| and m the current triangle's normal.
+ *  (v lies in the current plane, so v . c has the same sign as v . n_cliff.)
+ *  Not cliffs: rolling OVER a cliff's top edge (the face's normal leans the way the ball goes, v . n_cliff > 0: it follows
+ *  the face down as before, it never flies, 9.9), and moving on from a cliff triangle the ball is already on (it rolls down
+ *  it as on any triangle). Decisions (2026-12-04): the threshold is on the new triangle's own steepness, there is no early
+ *  detection, and the threshold belongs to the ball. A cliff angle of 90 degrees or more turns cliffs off.
+ *  KNOWN EFFECT: detection uses the centre (like 9.8.3), so the ball's body can overlap the cliff face by up to r before
+ *  it bounces.
+ *  WHY IT'S NEEDED (TerrainCliff.scene.json, ball r = 1 m at 11.8 m/s into an 85 degree face of the quarry): with cliffs off
+ *  ("cliffAngle": 90) the ball doesn't climb the face either. Step 2's position correction p += (r - y) n pushes the centre
+ *  along the face's almost horizontal normal, about 1 m back over the triangle it came from, so it jitters between the two
+ *  every few steps (newTriangle on 26948, then 26574, repeatedly, z rising at most 0.2 m). With cliffs on (60 degrees) it
+ *  bounces once ("hitCliff:26948" at 1.033 s, vy 11.6 -> -11.6 m/s, |v| kept) and rolls away.
  *
  * Steps 6 and 7 of 9.6 (the ball's rotation) only change how it looks, not where it goes, and aren't part of this file.
  */
@@ -82,6 +106,7 @@ namespace Hephaestian::BallSimulation
 
 constexpr double c_GravitationalAccelerationInMetresPerSecondSquared{ 9.81 };	///< g (notes 9.1)
 constexpr double c_RestSpeedThresholdInMetresPerSecond{ 0.01 };					///< eps: at or below this speed the ball counts as at rest (task 2.3)
+constexpr double c_DefaultCliffAngleInDegrees{ 60.0 };							///< A triangle steeper than this is a cliff (task 2.7)
 
 /**
  * @brief How the position is updated (step 5).
@@ -130,7 +155,16 @@ struct RollingBallStepEvents
 	bool m_HasStoppedAtTerrainEdge{ false };	///< The step would have left the terrain: the ball stopped
 	bool m_HasComeToRest{ false };				///< Static friction started holding the ball still this step (task 2.3)
 	std::optional<std::size_t> m_HitObstacleIndex;	///< The obstacle the ball bounced off this step (task 2.4), index in the list given to the step
+	std::optional<std::uint32_t> m_HitCliffTriangleIndex;	///< The cliff triangle the ball bounced off this step (task 2.7)
 };
+
+/**
+ * @brief Whether a triangle is a cliff: its steepness arccos(nz) is more than the cliff angle (task 2.7).
+ * @param UnitNormal n.
+ * @param CliffAngleInRadians The cliff angle; pi/2 or more means no triangle is a cliff.
+ * @return True for a cliff.
+ */
+[[nodiscard]] bool isTriangleCliff(const glm::dvec3& UnitNormal, double CliffAngleInRadians);
 
 /**
  * @brief The acceleration on a triangle: a = g [nx nz, ny nz, nz^2 - 1] (eq. 9.14).
@@ -191,6 +225,20 @@ struct RollingBallStepEvents
 [[nodiscard]] std::optional<RollingBallState> placeRollingBallOnTerrain(const Assets::RegularTerrainGrid& Grid, const glm::dvec2& StartXY, double RadiusInMetres);
 
 /**
+ * @brief The pinball boost (task 2.7): an impulse J along the ball's motion, delta v = J / m (impulse-momentum theorem,
+ * OpenStax University Physics Vol. 1, section 9.2: J = m delta v).
+ *
+ * The direction is v / |v|, which already lies in the triangle's plane, so the new velocity does too (as eq. 9.18 assumes
+ * of every velocity). A ball with no motion to follow gets nothing: at rest (|v| <= eps, including held by static
+ * friction, the pinball scene's "victory"), or stopped at the terrain's edge.
+ * @param[in,out] State The ball.
+ * @param ImpulseInNewtonSeconds J (N s).
+ * @param MassInKilograms m.
+ * @return True if the impulse was applied.
+ */
+bool applyImpulseAlongMotion(RollingBallState& State, double ImpulseInNewtonSeconds, double MassInKilograms);
+
+/**
  * @brief Advances a ball by one time step (the whole algorithm in the file's description).
  * @param[in,out] State The ball.
  * @param Grid The regular terrain it rolls on.
@@ -200,12 +248,13 @@ struct RollingBallStepEvents
  * @param BaseFriction The ball's coefficients outside every friction area.
  * @param FrictionAreas The terrain's friction areas (scene file order).
  * @param Obstacles The terrain's static obstacles (task 2.4).
+ * @param CliffAngleInRadians Triangles steeper than this are cliffs (task 2.7); pi/2 or more turns cliffs off.
  * @param GravitationalAcceleration g (m/s^2).
  * @return What happened.
  */
 RollingBallStepEvents stepRollingBall(RollingBallState& State, const Assets::RegularTerrainGrid& Grid, double RadiusInMetres, double TimeStepInSeconds,
 	PositionIntegration Integration, const FrictionCoefficients& BaseFriction, std::span<const FrictionArea> FrictionAreas, std::span<const StaticObstacle> Obstacles,
-	double GravitationalAcceleration = c_GravitationalAccelerationInMetresPerSecondSquared);
+	double CliffAngleInRadians, double GravitationalAcceleration = c_GravitationalAccelerationInMetresPerSecondSquared);
 
 }
 

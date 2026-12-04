@@ -23,7 +23,7 @@
  *     step, time, x, y, z, vx, vy, vz, speed, ax, ay, az, triangle, staticFriction, kineticFriction, event
  * in the terrain's local frame (metres, seconds). staticFriction and kineticFriction are the coefficients of the step's
  * triangle (task 2.3). "event" is "newTriangle" (eqs. 9.29 and 9.18 were applied), "hitObstacle:<name>" (the ball bounced
- * off that obstacle, task 2.4), "hitBall:<name>" (it collided with that ball, task 2.5), "atRest" (static friction started holding the ball still) or "stoppedAtEdge"; several in one
+ * off that obstacle, task 2.4), "hitBall:<name>" (it collided with that ball, task 2.5), "hitCliff:<triangle>" (it bounced off that cliff triangle, task 2.7), "boost" (Space gave it its impulse before this step, task 2.7 pinball), "atRest" (static friction started holding the ball still) or "stoppedAtEdge"; several in one
  * step are separated by ';'.
  *
  * FRICTION AREAS (task 2.3) AND OBSTACLES (task 2.4)
@@ -79,6 +79,11 @@ struct RollingBallComponent
 	double m_MassInKilograms{ 1.0 };								///< m: only matters when balls collide (eqs. 9.25, 9.26, task 2.5)
 	glm::vec3 m_Colour{ 1.0f };										///< The sphere's tint (task 2.5, to tell balls apart)
 	std::optional<BallTrace> m_Trace;								///< Its B-spline trace (task 2.6), if the scene file asks for one
+	double m_CliffAngleInDegrees{ c_DefaultCliffAngleInDegrees };	///< Triangles steeper than this are cliffs (task 2.7); 90 or more: off
+	double m_BoostImpulseInNewtonSeconds{ 0.0 };					///< Pinball (task 2.7): J given along the motion when Space is pressed; 0 = not player-controlled
+
+	// Set by main when Space boosted this ball, cleared once the next step's log row says "boost"
+	bool m_HasPendingBoostEvent{ false };
 
 	// While simulating
 	RollingBallState m_State;										///< p, v, a, triangle

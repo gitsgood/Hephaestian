@@ -1,0 +1,36 @@
+{
+   "assets": {
+      "pointClouds": {
+         "Terrain": "LazPoints/Terrain/laz_json.json"
+      }
+   },
+   "clearColour": [0.1, 0.1, 0.1],
+   "lightPosition": [-200, 600, 300],
+   "entities": [
+      {
+         "id": "Player",
+         "position": [-163, 55, 105],
+         "rotationInDegrees": [-30, 0, 0],
+         "freeFlyController": { "movementSpeed": 20, "sprintMultiplier": 5, "mouseSensitivity": 0.0025 }
+      },
+      {
+         "id": "PlayerCamera",
+         "parent": "Player",
+         "camera": { "verticalFieldOfViewInDegrees": 60, "nearClippingPlane": 0.1, "farClippingPlane": 2000 }
+      },
+      {
+         "id": "TerrainRegular",
+         "terrainMesh": { "pointCloud": "Terrain", "triangulation": "regular", "cellSize": 2, "maximumFillDistance": 4 },
+         "visible": true,
+         "rotationInDegrees": [-90, 0, 0]
+      },
+      {
+         "id": "CliffBall",
+         "parent": "TerrainRegular",
+         "position": [-166, -55, 0],
+         "primitive": "sphere",
+         "rollingBall": { "radius": 1, "initialVelocity": [0, 14, 0], "integration": "notes", "log": true, "mass": 1, "colour": [0.85, 0.15, 0.15], "trace": { "degree": 2, "stepsPerSample": 12 }, "cliffAngle": 60 }
+      }
+   ],
+   "activeCamera": "PlayerCamera"
+}

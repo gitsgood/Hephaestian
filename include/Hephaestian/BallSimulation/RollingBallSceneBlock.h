@@ -12,7 +12,7 @@
  * { "id": "Ball", "parent": "TestRelief", "position": [3, 4, 0], "primitive": "sphere",
  *   "rollingBall": { "radius": 0.25, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true,
  *                    "staticFriction": 0, "kineticFriction": 0, "mass": 1, "colour": [1, 1, 1],
- *                    "trace": { "degree": 2, "stepsPerSample": 12 } } }
+ *                    "trace": { "degree": 2, "stepsPerSample": 12 }, "cliffAngle": 60, "boostImpulse": 0 } }
  * @endcode
  * A friction area: see FrictionArea.h.
  */
@@ -54,6 +54,8 @@ struct SceneFileRollingBallBlock
 	double m_MassInKilograms{ 1.0 };								///< "mass": kg, only used when balls collide (task 2.5, eqs. 9.25 - 9.28)
 	std::array<float, 3> m_Colour{ 1.0f, 1.0f, 1.0f };				///< "colour": the sphere's colour (RGB, 0 to 1), to tell balls apart
 	std::optional<SceneFileBallTraceBlock> m_Trace;					///< "trace": its B-spline trace (task 2.6)
+	double m_CliffAngleInDegrees{ 60.0 };							///< "cliffAngle": triangles steeper than this are cliffs it bounces off (task 2.7); 90 turns cliffs off
+	double m_BoostImpulseInNewtonSeconds{ 0.0 };					///< "boostImpulse": N s given along its motion when Space is pressed (task 2.7 pinball); 0 = not player-controlled
 };
 
 /**
@@ -102,7 +104,9 @@ struct glz::meta<Hephaestian::BallSimulation::SceneFileRollingBallBlock>
 		"kineticFriction", &T::m_KineticFrictionCoefficient,
 		"mass", &T::m_MassInKilograms,
 		"colour", &T::m_Colour,
-		"trace", &T::m_Trace);
+		"trace", &T::m_Trace,
+		"cliffAngle", &T::m_CliffAngleInDegrees,
+		"boostImpulse", &T::m_BoostImpulseInNewtonSeconds);
 };
 
 template <>

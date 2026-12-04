@@ -1,11 +1,12 @@
 /**
  * @file RollingBallPhysics.cpp
  * @brief One time step of the rolling ball: notes 9.6's algorithm with eqs. 9.14, 9.16, 9.17, 9.18 and 9.29, plus Coulomb
- * friction (task 2.3).
+ * friction (task 2.3), obstacles (task 2.4) and cliffs (task 2.7).
  */
 #include "Hephaestian/BallSimulation/RollingBallPhysics.h"
 
 #include <array>
+#include <cmath>
 
 namespace Hephaestian::BallSimulation
 {
@@ -84,9 +85,28 @@ glm::dvec3 calculateKineticFrictionAcceleration(const glm::dvec3& MotionUnitDire
 	return -KineticCoefficient * GravitationalAcceleration * UnitNormal.z * MotionUnitDirection;
 }
 
+bool applyImpulseAlongMotion(RollingBallState& State, double ImpulseInNewtonSeconds, double MassInKilograms)
+{
+	const double Speed = glm::length(State.m_Velocity);
+	if (State.m_IsStopped || State.m_IsAtRest || Speed <= c_RestSpeedThresholdInMetresPerSecond || MassInKilograms <= 0.0)
+	{
+		return false;
+	}
+	// J = m delta v  ->  v += (J / m) v / |v|
+	State.m_Velocity += (ImpulseInNewtonSeconds / MassInKilograms) * (State.m_Velocity / Speed);
+	return true;
+}
+
+bool isTriangleCliff(const glm::dvec3& UnitNormal, double CliffAngleInRadians)
+{
+	// Steepness alpha = arccos(nz) (the angle between n and up): alpha > angle <=> nz < cos(angle). At pi/2, cos ~ 6e-17 and
+	// no up-facing triangle (nz > 0) counts
+	return UnitNormal.z < std::cos(CliffAngleInRadians);
+}
+
 RollingBallStepEvents stepRollingBall(RollingBallState& State, const Assets::RegularTerrainGrid& Grid, double RadiusInMetres, double TimeStepInSeconds,
 	PositionIntegration Integration, const FrictionCoefficients& BaseFriction, std::span<const FrictionArea> FrictionAreas, std::span<const StaticObstacle> Obstacles,
-	double GravitationalAcceleration)
+	double CliffAngleInRadians, double GravitationalAcceleration)
 {
 	RollingBallStepEvents Events{};
 	if (State.m_IsStopped)
@@ -180,13 +200,29 @@ RollingBallStepEvents stepRollingBall(RollingBallState& State, const Assets::Reg
 	}
 
 	// Off the terrain: the ball stops at the edge, where it was before this step
-	if (!findTerrainTriangleUnderPoint(Grid, glm::dvec2(NextCentrePosition)).has_value())
+	const std::optional<TerrainTriangle> NextTriangle = findTerrainTriangleUnderPoint(Grid, glm::dvec2(NextCentrePosition));
+	if (!NextTriangle.has_value())
 	{
 		State.m_IsStopped = true;
 		State.m_Velocity = glm::dvec3(0.0);
 		State.m_Acceleration = glm::dvec3(0.0);
 		Events.m_HasStoppedAtTerrainEdge = true;
 		return Events;
+	}
+
+	// 7. Cliffs (task 2.7): from a non-cliff triangle into a different, cliff triangle -> bounce off it instead of moving
+	const bool IsEnteringCliff = NextTriangle->m_TriangleIndex != CurrentTriangle->m_TriangleIndex && !isTriangleCliff(NewUnitNormal, CliffAngleInRadians)
+		&& isTriangleCliff(NextTriangle->m_UnitNormal, CliffAngleInRadians);
+	if (IsEnteringCliff)
+	{
+		// The cliff's normal projected into the current plane (eq. 9.9, as for an obstacle's wall); reflect only if moving into it
+		const glm::dvec3 CliffNormalInPlane = projectWallNormalIntoTrianglePlane(NextTriangle->m_UnitNormal, NewUnitNormal);
+		if (glm::dot(NextVelocity, CliffNormalInPlane) < 0.0)
+		{
+			NextVelocity = reflectVelocityInPlane(NextVelocity, CliffNormalInPlane);	// eq. 9.18
+			NextCentrePosition = State.m_CentrePosition;							// Doesn't move this step
+			Events.m_HitCliffTriangleIndex = NextTriangle->m_TriangleIndex;
+		}
 	}
 
 	State.m_Velocity = NextVelocity;

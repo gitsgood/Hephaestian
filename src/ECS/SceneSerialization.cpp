@@ -495,6 +495,13 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 			}
 			NewBall.m_MassInKilograms = BallDescription.m_MassInKilograms > 0.0 ? BallDescription.m_MassInKilograms : 1.0;
 			NewBall.m_Colour = convertArrayToVector(BallDescription.m_Colour);
+			NewBall.m_BoostImpulseInNewtonSeconds = std::max(BallDescription.m_BoostImpulseInNewtonSeconds, 0.0);	// Task 2.7 pinball; 0 = not player-controlled
+			NewBall.m_CliffAngleInDegrees = std::clamp(BallDescription.m_CliffAngleInDegrees, 0.0, 90.0);	// Task 2.7; 90 = no cliffs
+			if (NewBall.m_CliffAngleInDegrees != BallDescription.m_CliffAngleInDegrees)
+			{
+				LOGW("Scene {}: entity '{}' has cliffAngle {}, it must be 0 to 90 degrees: using {}.", SceneFilePath.filename().string(), SceneIdentifier,
+					BallDescription.m_CliffAngleInDegrees, NewBall.m_CliffAngleInDegrees);
+			}
 			if (auto* BallRenderer = m_Registry.try_get<Components::ModelRendererComponent>(NewEntity))
 			{
 				BallRenderer->m_Tint = glm::vec4(NewBall.m_Colour, 1.0f);
@@ -869,6 +876,8 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 				std::string(BallSimulation::getPositionIntegrationName(RollingBall->m_Integration)), RollingBall->m_IsLoggingEnabled,
 				RollingBall->m_BaseFriction.m_StaticCoefficient, RollingBall->m_BaseFriction.m_KineticCoefficient, RollingBall->m_MassInKilograms,
 				convertVectorToArrayForSceneFile(RollingBall->m_Colour) };
+			EntityDescription.m_RollingBall->m_CliffAngleInDegrees = RollingBall->m_CliffAngleInDegrees;
+			EntityDescription.m_RollingBall->m_BoostImpulseInNewtonSeconds = RollingBall->m_BoostImpulseInNewtonSeconds;
 			if (RollingBall->m_Trace.has_value())
 			{
 				const BallSimulation::BallTraceSettings& TraceSettings = RollingBall->m_Trace->m_Settings;

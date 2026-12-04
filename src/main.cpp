@@ -11,6 +11,8 @@
 #include <Vulkanised/VulkanRenderer.h>
 
 #include "Hephaestian/Assets/AssetLibrary.h"
+#include "Hephaestian/BallSimulation/RollingBallSimulation.h"
+#include "Hephaestian/ECS/Components.h"
 #include "Hephaestian/Core/AssetPaths.h"
 #include "Hephaestian/Input/InputManager.h"
 #include "Hephaestian/ECS/Scene.h"
@@ -242,6 +244,20 @@ auto main(int ArgumentCount, char** Arguments) -> int
 			if (const std::shared_ptr<const Audio::SoundAsset> OneShotTestSound = AssetLibrary.getOrLoadSound("Audio/ugotthat.mp3"))
 			{
 				GameAudioEngine.playOneShot(OneShotTestSound, {});
+			}
+		}
+
+		// Task 2.7 pinball: Space gives every player-controlled ball ("boostImpulse" > 0) its impulse along its motion, before
+		// this frame's physics steps (J = m delta v, see applyImpulseAlongMotion). A ball at rest or stopped gets nothing.
+		if (Input.wasKeyPressedThisFrame(GLFW_KEY_SPACE) && !ImGuiInputOutput.WantCaptureKeyboard)
+		{
+			for (const auto [BallEntity, Ball] : GameScene.getRegistry().view<BallSimulation::RollingBallComponent>().each())
+			{
+				if (Ball.m_BoostImpulseInNewtonSeconds > 0.0 && BallSimulation::applyImpulseAlongMotion(Ball.m_State, Ball.m_BoostImpulseInNewtonSeconds, Ball.m_MassInKilograms))
+				{
+					Ball.m_HasPendingBoostEvent = true;
+					LOG("Boost: '{}' now at {:.3f} m/s.", GameScene.getRegistry().get<Components::NameComponent>(BallEntity).m_EntityName, glm::length(Ball.m_State.m_Velocity));
+				}
 			}
 		}
 

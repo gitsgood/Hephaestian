@@ -1,5 +1,5 @@
 {
-   "showInfiniteGrid": false,
+   "showInfiniteGrid": true,
    "verticalSync": false,
    "backgroundClearColour": [
       0,

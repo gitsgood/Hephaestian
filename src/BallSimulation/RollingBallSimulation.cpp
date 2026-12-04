@@ -177,7 +177,7 @@ void RollingBallSimulation::update(entt::registry& Registry, double FrameTimeInS
 
 			SteppedBall& Stepped = SteppedBalls.emplace_back(SteppedBall{ BallEntity, &Ball, TerrainEntity, Ball.m_State.m_CentrePosition });
 			Stepped.m_Events = stepRollingBall(Ball.m_State, *TerrainGrid, Ball.m_RadiusInMetres, c_FixedTimeStepInSeconds, Ball.m_Integration,
-				Ball.m_BaseFriction, Surroundings.m_FrictionAreas, Surroundings.m_Obstacles);
+				Ball.m_BaseFriction, Surroundings.m_FrictionAreas, Surroundings.m_Obstacles, glm::radians(Ball.m_CliffAngleInDegrees));
 			++Ball.m_StepCount;
 			if (Stepped.m_Events.m_HitObstacleIndex.has_value())
 			{
@@ -210,6 +210,7 @@ void RollingBallSimulation::update(entt::registry& Registry, double FrameTimeInS
 			const std::string& BallName = Registry.get<Components::NameComponent>(Stepped.m_Entity).m_EntityName;
 			const double ElapsedTimeInSeconds = static_cast<double>(Ball.m_StepCount) * c_FixedTimeStepInSeconds;
 			writeLogRow(Stepped.m_Entity, Ball, Stepped.m_Events, Stepped.m_HitObstacleName, Stepped.m_HitBallName);
+			Stepped.m_Ball->m_HasPendingBoostEvent = false;	// Task 2.7 pinball: logged once, on the first step after the press
 
 			// Task 2.6: a control point every "stepsPerSample" steps while it moves, and one where it comes to rest or stops
 			if (Stepped.m_Ball->m_Trace.has_value())
@@ -225,6 +226,11 @@ void RollingBallSimulation::update(entt::registry& Registry, double FrameTimeInS
 			if (!Stepped.m_HitObstacleName.empty())
 			{
 				LOG("Rolling ball '{}' hit obstacle '{}' after {:.3f} s at ({:.3f}, {:.3f}), bouncing off at {:.3f} m/s.", BallName, Stepped.m_HitObstacleName,
+					ElapsedTimeInSeconds, Ball.m_State.m_CentrePosition.x, Ball.m_State.m_CentrePosition.y, glm::length(Ball.m_State.m_Velocity));
+			}
+			if (Stepped.m_Events.m_HitCliffTriangleIndex.has_value())
+			{
+				LOG("Rolling ball '{}' hit the cliff triangle {} after {:.3f} s at ({:.3f}, {:.3f}), bouncing off at {:.3f} m/s.", BallName, Stepped.m_Events.m_HitCliffTriangleIndex.value(),
 					ElapsedTimeInSeconds, Ball.m_State.m_CentrePosition.x, Ball.m_State.m_CentrePosition.y, glm::length(Ball.m_State.m_Velocity));
 			}
 			if (Stepped.m_Events.m_HasComeToRest)
@@ -316,9 +322,10 @@ void RollingBallSimulation::placeBall(entt::registry& Registry, entt::entity Bal
 	}
 	*LogFile << std::format("# Rolling ball '{}', scene '{}', radius {} m, dt {} s, g {} m/s^2, position integration '{}'\n", BallName, SceneName, Ball.m_RadiusInMetres,
 		c_FixedTimeStepInSeconds, c_GravitationalAccelerationInMetresPerSecondSquared, getPositionIntegrationName(Ball.m_Integration));
-	*LogFile << std::format("# Friction outside areas: static {}, kinetic {}; at rest at or below {} m/s\n", Ball.m_BaseFriction.m_StaticCoefficient,
-		Ball.m_BaseFriction.m_KineticCoefficient, c_RestSpeedThresholdInMetresPerSecond);
-	*LogFile << "# Terrain's local frame: z up, metres, seconds. Position = the ball's centre. Event: newTriangle (eqs. 9.29 and 9.18 applied), hitObstacle:<name> (eq. 9.18 on the obstacle), hitBall:<name> (eqs. 9.22, 9.25 - 9.28), atRest, stoppedAtEdge\n";
+	*LogFile << std::format("# Friction outside areas: static {}, kinetic {}; at rest at or below {} m/s; cliffs steeper than {} degrees; mass {} kg, boost impulse {} N s\n",
+		Ball.m_BaseFriction.m_StaticCoefficient, Ball.m_BaseFriction.m_KineticCoefficient, c_RestSpeedThresholdInMetresPerSecond, Ball.m_CliffAngleInDegrees, Ball.m_MassInKilograms,
+		Ball.m_BoostImpulseInNewtonSeconds);
+	*LogFile << "# Terrain's local frame: z up, metres, seconds. Position = the ball's centre. Event: boost (Space: J along v before the step), newTriangle (eqs. 9.29 and 9.18 applied), hitObstacle:<name> (eq. 9.18 on the obstacle), hitBall:<name> (eqs. 9.22, 9.25 - 9.28), hitCliff:<triangle> (eq. 9.18 on the cliff), atRest, stoppedAtEdge\n";
 	*LogFile << "step,time,x,y,z,vx,vy,vz,speed,ax,ay,az,triangle,staticFriction,kineticFriction,event\n";
 	m_LogFilesByBall[BallEntity] = std::move(LogFile);
 	LOG("Rolling ball '{}' logs its trajectory to {}", BallName, LogFilePath.string());
@@ -434,9 +441,11 @@ void RollingBallSimulation::writeLogRow(entt::entity BallEntity, const RollingBa
 	const RollingBallState& State = Ball.m_State;
 	// One event per row; a step that rolls onto a new triangle and comes to rest there logs "newTriangle;atRest"
 	std::string EventNames;
-	if (Events.m_HasRolledOntoNewTriangle) { EventNames += "newTriangle"; }
+	if (Ball.m_HasPendingBoostEvent) { EventNames += "boost"; }
+	if (Events.m_HasRolledOntoNewTriangle) { EventNames += EventNames.empty() ? "newTriangle" : ";newTriangle"; }
 	if (Events.m_HitObstacleIndex.has_value()) { EventNames += std::format("{}hitObstacle:{}", EventNames.empty() ? "" : ";", HitObstacleName); }
 	if (!HitBallName.empty()) { EventNames += std::format("{}hitBall:{}", EventNames.empty() ? "" : ";", HitBallName); }
+	if (Events.m_HitCliffTriangleIndex.has_value()) { EventNames += std::format("{}hitCliff:{}", EventNames.empty() ? "" : ";", Events.m_HitCliffTriangleIndex.value()); }
 	if (Events.m_HasComeToRest) { EventNames += EventNames.empty() ? "atRest" : ";atRest"; }
 	if (Events.m_HasStoppedAtTerrainEdge) { EventNames += EventNames.empty() ? "stoppedAtEdge" : ";stoppedAtEdge"; }
 	*FoundLogFile->second << std::format("{},{:.6f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{},{},{},{}\n", Ball.m_StepCount,
