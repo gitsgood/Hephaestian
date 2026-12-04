@@ -15,9 +15,14 @@
  *
  * TRAJECTORY LOG (CSV)
  * With "log": true each ball writes one row per time step, from step 0 (the start, at rest) on:
- *     step, time, x, y, z, vx, vy, vz, speed, ax, ay, az, triangle, event
- * in the terrain's local frame (metres, seconds). "event" is "newTriangle" (eqs. 9.29 and 9.18 were applied) or
- * "stoppedAtEdge". The first lines start with '#' and say what was simulated (scene, ball, radius, dt, g, integration,
+ *     step, time, x, y, z, vx, vy, vz, speed, ax, ay, az, triangle, staticFriction, kineticFriction, event
+ * in the terrain's local frame (metres, seconds). staticFriction and kineticFriction are the coefficients of the step's
+ * triangle (task 2.3). "event" is "newTriangle" (eqs. 9.29 and 9.18 were applied), "atRest" (static friction started
+ * holding the ball still) or "stoppedAtEdge".
+ *
+ * FRICTION AREAS (task 2.3)
+ * Every update, the "frictionArea" entities are gathered per parent terrain (centre = their position), in registry order,
+ * which is the scene file's order for a loaded scene; each ball then gets its own terrain's list. The first lines start with '#' and say what was simulated (scene, ball, radius, dt, g, integration,
  * frame). Debug builds write to <repo>/BallSimulationLogs, Release builds (which don't know where the repo is) to
  * BallSimulationLogs next to the executable. One file per ball and run: <scene>_<ball>_<date>_<time>.csv.
  */
@@ -54,6 +59,7 @@ struct RollingBallComponent
 	glm::dvec3 m_InitialVelocity{ 0.0 };							///< v0
 	PositionIntegration m_Integration{ PositionIntegration::NotesEuler };	///< Step 5's formula
 	bool m_IsLoggingEnabled{ true };								///< Write the trajectory CSV
+	FrictionCoefficients m_BaseFriction;							///< mu_s, mu_k outside every friction area (task 2.3)
 
 	// While simulating
 	RollingBallState m_State;										///< p, v, a, triangle

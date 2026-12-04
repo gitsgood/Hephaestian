@@ -13,7 +13,30 @@
  *
  * where n = [nx, ny, nz] is the triangle's unit normal. a is constant on a triangle, parallel to it, and pointing downhill:
  * flat ground (n = k) gives a = 0, a slope at angle alpha gives |a| = g sin(alpha). The mass cancels out. As in 9.9, the ball
- * always rolls or slides on a plane, never bounces and never flies, and there is no friction (that's task 2.3).
+ * always rolls or slides on a plane, never bounces and never flies.
+ *
+ * FRICTION (task 2.3, Coulomb friction: OpenStax University Physics Vol. 1, section 6.2; coefficients in FrictionArea.h)
+ * The normal force's size is |N| = m g cos(alpha) = m g nz (eqs. 9.12, 9.13), so per unit mass the friction is mu g nz.
+ *  - Sliding (|v| > eps): kinetic friction against the velocity, f_k = mu_k N:
+ *        a = (eq. 9.14) - mu_k g nz v / |v|
+ *    If a step's friction would turn the velocity around (v_{k+1} . v_k <= 0), the ball stops instead: friction can slow
+ *    a ball down to 0, never push it backwards.
+ *  - At rest (|v| <= eps): static friction holds it while the force needed, the pull along the slope m |a_9.14| = m g sin(alpha),
+ *    is at most f_s,max = mu_s N = mu_s m g cos(alpha), i.e. while tan(alpha) <= mu_s. Then v = a = 0 and it doesn't move.
+ *    Otherwise it starts sliding downhill (along a_9.14) with kinetic friction against that direction.
+ *  eps = c_RestSpeedThresholdInMetresPerSecond is our own numerical choice, not from a source: Euler's steps change v by a
+ *  whole a dt at a time, so v practically never lands on exactly 0, and "at rest" needs a small window around it.
+ *  With both coefficients 0 this is exactly task 2.1's frictionless ball.
+ *
+ *  KNOWN LIMITATION: a ball in a small dip never counts as at rest. The ball touches one plane at a time (notes 9.9), so
+ *  in a dip whose triangles are each too steep for mu_s (tan(alpha) > mu_s on every one of them), every triangle pulls it
+ *  back toward the dip's lowest vertex: it overshoots by a few millimetres, the next triangle pulls it back, and so on. A
+ *  real ball there touches both slopes at once and their normal forces cancel the pull, which this model can't express.
+ *  The speed swings around a few cm/s, never down to eps, and the energy stays level (friction's loss matches the gain of
+ *  the concave crossings, see the position correction in step 2). On screen the ball looks still (it moves +-5 mm), but
+ *  the log never says "atRest". Seen in BallTestBaseFriction.scene.json (mu_s 0.1, mu_k 0.05, no friction area): from
+ *  12 s on the ball stays within 5 mm of (-6, 4), crossing between 5 triangles 544 times in 18 s. Left as is by decision
+ *  (2026-12-04): documented rather than worked around.
  *
  * ONE TIME STEP (algorithm of notes 9.6, Euler's method of 9.5)
  *  1. Find the triangle under the centre with barycentric coordinates (TerrainSurfaceQuery.h).
@@ -27,7 +50,7 @@
  *     reflected velocity lies exactly in the new triangle's plane, with the same speed. Then the position is corrected along
  *     the new normal so the centre is at distance r from the new plane: p += (r - y) n, with y = (p - P0) . n (9.8,
  *     "Correcting the position").
- *  3. a from eq. 9.14.
+ *  3. a from eq. 9.14, plus friction (see FRICTION above) with this triangle's coefficients (FrictionArea.h).
  *  4. v_{k+1} = v_k + a dt                                                               (eq. 9.16)
  *  5. p_{k+1} = p_k + v_k dt                                                             (eq. 9.17)
  *     or, as the comparison option, with the average velocity of the step (notes 9.5, right after eq. 9.17):
@@ -45,13 +68,17 @@
 
 #include <glm/glm.hpp>
 
+#include <span>
+
 #include "Hephaestian/Assets/TerrainMesh.h"
+#include "Hephaestian/BallSimulation/FrictionArea.h"
 #include "Hephaestian/BallSimulation/TerrainSurfaceQuery.h"
 
 namespace Hephaestian::BallSimulation
 {
 
 constexpr double c_GravitationalAccelerationInMetresPerSecondSquared{ 9.81 };	///< g (notes 9.1)
+constexpr double c_RestSpeedThresholdInMetresPerSecond{ 0.01 };					///< eps: at or below this speed the ball counts as at rest (task 2.3)
 
 /**
  * @brief How the position is updated (step 5).
@@ -87,6 +114,8 @@ struct RollingBallState
 	std::optional<std::uint32_t> m_TriangleIndex;		///< The triangle the velocity lies in (the "old index" of the notes)
 	glm::dvec3 m_TriangleUnitNormal{ 0.0, 0.0, 1.0 };	///< Its normal (the "old normal" m of eq. 9.29)
 	bool m_IsStopped{ false };							///< Stopped at the terrain's edge: never moves again
+	bool m_IsAtRest{ false };							///< Held still by static friction (moves again if that stops holding)
+	FrictionCoefficients m_FrictionCoefficients;		///< Of the triangle of the last step (for the log)
 };
 
 /**
@@ -96,6 +125,7 @@ struct RollingBallStepEvents
 {
 	bool m_HasRolledOntoNewTriangle{ false };	///< Step 2's collision with the new triangle happened (eqs. 9.29, 9.18)
 	bool m_HasStoppedAtTerrainEdge{ false };	///< The step would have left the terrain: the ball stopped
+	bool m_HasComeToRest{ false };				///< Static friction started holding the ball still this step (task 2.3)
 };
 
 /**
@@ -105,6 +135,28 @@ struct RollingBallStepEvents
  * @return a (m/s^2).
  */
 [[nodiscard]] glm::dvec3 calculateRollingBallAcceleration(const glm::dvec3& UnitNormal, double GravitationalAcceleration = c_GravitationalAccelerationInMetresPerSecondSquared);
+
+/**
+ * @brief Whether static friction can hold a ball still on a triangle: g sin(alpha) <= mu_s g cos(alpha) (task 2.3).
+ * @param SlopeAcceleration a of eq. 9.14 on the triangle (|a| = g sin(alpha)).
+ * @param UnitNormal n (nz = cos(alpha)).
+ * @param StaticCoefficient mu_s.
+ * @param GravitationalAcceleration g (m/s^2).
+ * @return True if it holds.
+ */
+[[nodiscard]] bool canStaticFrictionHoldBall(const glm::dvec3& SlopeAcceleration, const glm::dvec3& UnitNormal, double StaticCoefficient,
+	double GravitationalAcceleration = c_GravitationalAccelerationInMetresPerSecondSquared);
+
+/**
+ * @brief The kinetic friction's acceleration: -mu_k g nz d, against the direction of motion d (task 2.3, f_k = mu_k N).
+ * @param MotionUnitDirection d, |d| = 1 (the velocity's direction, or downhill when starting from rest).
+ * @param UnitNormal n.
+ * @param KineticCoefficient mu_k.
+ * @param GravitationalAcceleration g (m/s^2).
+ * @return The acceleration (m/s^2), to add to eq. 9.14's.
+ */
+[[nodiscard]] glm::dvec3 calculateKineticFrictionAcceleration(const glm::dvec3& MotionUnitDirection, const glm::dvec3& UnitNormal, double KineticCoefficient,
+	double GravitationalAcceleration = c_GravitationalAccelerationInMetresPerSecondSquared);
 
 /**
  * @brief The normal of the collision plane between two triangles: x = (m + n) / |m + n| (eq. 9.29).
@@ -141,11 +193,14 @@ struct RollingBallStepEvents
  * @param RadiusInMetres r.
  * @param TimeStepInSeconds dt.
  * @param Integration How the position is updated (step 5).
+ * @param BaseFriction The ball's coefficients outside every friction area.
+ * @param FrictionAreas The terrain's friction areas (scene file order).
  * @param GravitationalAcceleration g (m/s^2).
  * @return What happened.
  */
 RollingBallStepEvents stepRollingBall(RollingBallState& State, const Assets::RegularTerrainGrid& Grid, double RadiusInMetres, double TimeStepInSeconds,
-	PositionIntegration Integration, double GravitationalAcceleration = c_GravitationalAccelerationInMetresPerSecondSquared);
+	PositionIntegration Integration, const FrictionCoefficients& BaseFriction, std::span<const FrictionArea> FrictionAreas,
+	double GravitationalAcceleration = c_GravitationalAccelerationInMetresPerSecondSquared);
 
 }
 

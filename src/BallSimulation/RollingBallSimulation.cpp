@@ -98,6 +98,25 @@ void RollingBallSimulation::update(entt::registry& Registry, double FrameTimeInS
 		}
 	}
 
+	// Task 2.3: every terrain's friction areas (they can't move during the steps, so once per update is enough)
+	std::unordered_map<entt::entity, std::vector<FrictionArea>> FrictionAreasByTerrain;
+	for (const auto [AreaEntity, AreaComponent] : Registry.view<const FrictionAreaComponent>().each())
+	{
+		const auto* AreaParent = Registry.try_get<Components::ParentEntityComponent>(AreaEntity);
+		const auto* AreaTransform = Registry.try_get<Components::TransformComponent>(AreaEntity);
+		if (AreaParent != nullptr && AreaTransform != nullptr)
+		{
+			FrictionAreasByTerrain[AreaParent->m_ParentEntity].push_back(
+				FrictionArea{ glm::dvec2(AreaTransform->m_LocalPosition), AreaComponent.m_RadiusInMetres, AreaComponent.m_Coefficients });
+		}
+	}
+	// A one-component view iterates its storage newest first: put each list back in the order the areas were created
+	// (= the scene file's order), so the last listed area wins
+	for (auto& [TerrainEntity, TerrainAreas] : FrictionAreasByTerrain)
+	{
+		std::ranges::reverse(TerrainAreas);
+	}
+
 	// As many fixed steps as the accumulated time allows
 	m_AccumulatedTimeInSeconds += std::max(FrameTimeInSeconds, 0.0);
 	std::uint32_t StepsThisFrame{ 0 };
@@ -115,9 +134,18 @@ void RollingBallSimulation::update(entt::registry& Registry, double FrameTimeInS
 				continue;	// The terrain went away
 			}
 
-			const RollingBallStepEvents StepEvents = stepRollingBall(Ball.m_State, *TerrainGrid, Ball.m_RadiusInMetres, c_FixedTimeStepInSeconds, Ball.m_Integration);
+			const auto FoundTerrainAreas = FrictionAreasByTerrain.find(Registry.get<Components::ParentEntityComponent>(BallEntity).m_ParentEntity);
+			const std::span<const FrictionArea> TerrainAreas = FoundTerrainAreas != FrictionAreasByTerrain.end() ? std::span<const FrictionArea>(FoundTerrainAreas->second) : std::span<const FrictionArea>{};
+			const RollingBallStepEvents StepEvents = stepRollingBall(Ball.m_State, *TerrainGrid, Ball.m_RadiusInMetres, c_FixedTimeStepInSeconds, Ball.m_Integration,
+				Ball.m_BaseFriction, TerrainAreas);
 			++Ball.m_StepCount;
 			writeLogRow(BallEntity, Ball, StepEvents);
+			if (StepEvents.m_HasComeToRest)
+			{
+				LOG("Rolling ball '{}' came to rest after {:.3f} s at ({:.3f}, {:.3f}, {:.3f}) (static friction {}).", Registry.get<Components::NameComponent>(BallEntity).m_EntityName,
+					static_cast<double>(Ball.m_StepCount) * c_FixedTimeStepInSeconds, Ball.m_State.m_CentrePosition.x, Ball.m_State.m_CentrePosition.y,
+					Ball.m_State.m_CentrePosition.z, Ball.m_State.m_FrictionCoefficients.m_StaticCoefficient);
+			}
 			if (StepEvents.m_HasStoppedAtTerrainEdge)
 			{
 				LOG("Rolling ball '{}' reached the edge of the terrain after {:.3f} s and stopped.", Registry.get<Components::NameComponent>(BallEntity).m_EntityName,
@@ -196,8 +224,10 @@ void RollingBallSimulation::placeBall(entt::registry& Registry, entt::entity Bal
 	}
 	*LogFile << std::format("# Rolling ball '{}', scene '{}', radius {} m, dt {} s, g {} m/s^2, position integration '{}'\n", BallName, SceneName, Ball.m_RadiusInMetres,
 		c_FixedTimeStepInSeconds, c_GravitationalAccelerationInMetresPerSecondSquared, getPositionIntegrationName(Ball.m_Integration));
-	*LogFile << "# Terrain's local frame: z up, metres, seconds. Position = the ball's centre. Event: newTriangle (eqs. 9.29 and 9.18 applied), stoppedAtEdge\n";
-	*LogFile << "step,time,x,y,z,vx,vy,vz,speed,ax,ay,az,triangle,event\n";
+	*LogFile << std::format("# Friction outside areas: static {}, kinetic {}; at rest at or below {} m/s\n", Ball.m_BaseFriction.m_StaticCoefficient,
+		Ball.m_BaseFriction.m_KineticCoefficient, c_RestSpeedThresholdInMetresPerSecond);
+	*LogFile << "# Terrain's local frame: z up, metres, seconds. Position = the ball's centre. Event: newTriangle (eqs. 9.29 and 9.18 applied), atRest, stoppedAtEdge\n";
+	*LogFile << "step,time,x,y,z,vx,vy,vz,speed,ax,ay,az,triangle,staticFriction,kineticFriction,event\n";
 	m_LogFilesByBall[BallEntity] = std::move(LogFile);
 	LOG("Rolling ball '{}' logs its trajectory to {}", BallName, LogFilePath.string());
 	writeLogRow(BallEntity, Ball, {});	// Step 0: the start
@@ -212,11 +242,15 @@ void RollingBallSimulation::writeLogRow(entt::entity BallEntity, const RollingBa
 	}
 
 	const RollingBallState& State = Ball.m_State;
-	const std::string_view EventName = Events.m_HasStoppedAtTerrainEdge ? "stoppedAtEdge" : (Events.m_HasRolledOntoNewTriangle ? "newTriangle" : "");
-	*FoundLogFile->second << std::format("{},{:.6f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{},{}\n", Ball.m_StepCount,
+	// One event per row; a step that rolls onto a new triangle and comes to rest there logs "newTriangle;atRest"
+	std::string EventNames;
+	if (Events.m_HasRolledOntoNewTriangle) { EventNames += "newTriangle"; }
+	if (Events.m_HasComeToRest) { EventNames += EventNames.empty() ? "atRest" : ";atRest"; }
+	if (Events.m_HasStoppedAtTerrainEdge) { EventNames += EventNames.empty() ? "stoppedAtEdge" : ";stoppedAtEdge"; }
+	*FoundLogFile->second << std::format("{},{:.6f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{},{},{},{}\n", Ball.m_StepCount,
 		static_cast<double>(Ball.m_StepCount) * c_FixedTimeStepInSeconds, State.m_CentrePosition.x, State.m_CentrePosition.y, State.m_CentrePosition.z,
 		State.m_Velocity.x, State.m_Velocity.y, State.m_Velocity.z, glm::length(State.m_Velocity), State.m_Acceleration.x, State.m_Acceleration.y,
-		State.m_Acceleration.z, State.m_TriangleIndex.value_or(0), EventName);
+		State.m_Acceleration.z, State.m_TriangleIndex.value_or(0), State.m_FrictionCoefficients.m_StaticCoefficient, State.m_FrictionCoefficients.m_KineticCoefficient, EventNames);
 }
 
 }

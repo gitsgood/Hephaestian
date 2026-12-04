@@ -1,6 +1,7 @@
 /**
  * @file RollingBallPhysics.cpp
- * @brief One time step of the rolling ball: notes 9.6's algorithm with eqs. 9.14, 9.16, 9.17, 9.18 and 9.29.
+ * @brief One time step of the rolling ball: notes 9.6's algorithm with eqs. 9.14, 9.16, 9.17, 9.18 and 9.29, plus Coulomb
+ * friction (task 2.3).
  */
 #include "Hephaestian/BallSimulation/RollingBallPhysics.h"
 
@@ -69,8 +70,22 @@ std::optional<RollingBallState> placeRollingBallOnTerrain(const Assets::RegularT
 	return StartState;
 }
 
+bool canStaticFrictionHoldBall(const glm::dvec3& SlopeAcceleration, const glm::dvec3& UnitNormal, double StaticCoefficient, double GravitationalAcceleration)
+{
+	// Needed: the pull along the slope, |a_9.14| = g sin(alpha) (per unit mass). Available: mu_s |N| / m = mu_s g cos(alpha) = mu_s g nz.
+	// The tiny tolerance keeps rounding noise on a flat triangle (|a| ~ 1e-16 instead of 0) from counting as a pull.
+	constexpr double RoundingTolerance{ 1e-12 };
+	return glm::length(SlopeAcceleration) <= StaticCoefficient * GravitationalAcceleration * UnitNormal.z + RoundingTolerance;
+}
+
+glm::dvec3 calculateKineticFrictionAcceleration(const glm::dvec3& MotionUnitDirection, const glm::dvec3& UnitNormal, double KineticCoefficient, double GravitationalAcceleration)
+{
+	// f_k / m = mu_k |N| / m = mu_k g nz, against the motion
+	return -KineticCoefficient * GravitationalAcceleration * UnitNormal.z * MotionUnitDirection;
+}
+
 RollingBallStepEvents stepRollingBall(RollingBallState& State, const Assets::RegularTerrainGrid& Grid, double RadiusInMetres, double TimeStepInSeconds,
-	PositionIntegration Integration, double GravitationalAcceleration)
+	PositionIntegration Integration, const FrictionCoefficients& BaseFriction, std::span<const FrictionArea> FrictionAreas, double GravitationalAcceleration)
 {
 	RollingBallStepEvents Events{};
 	if (State.m_IsStopped)
@@ -108,11 +123,46 @@ RollingBallStepEvents stepRollingBall(RollingBallState& State, const Assets::Reg
 	State.m_TriangleIndex = CurrentTriangle->m_TriangleIndex;
 	State.m_TriangleUnitNormal = NewUnitNormal;
 
-	// 3. Acceleration on this triangle (eq. 9.14)
-	State.m_Acceleration = calculateRollingBallAcceleration(NewUnitNormal, GravitationalAcceleration);
+	// 3. Acceleration on this triangle (eq. 9.14), then friction with this triangle's coefficients (task 2.3)
+	const glm::dvec3 SlopeAcceleration = calculateRollingBallAcceleration(NewUnitNormal, GravitationalAcceleration);
+	State.m_FrictionCoefficients = selectFrictionCoefficientsForTriangle(CurrentTriangle->m_Corners, BaseFriction, FrictionAreas);
+	const double KineticCoefficient = State.m_FrictionCoefficients.m_KineticCoefficient;
+	const bool HasFriction = State.m_FrictionCoefficients.m_StaticCoefficient > 0.0 || KineticCoefficient > 0.0;
+	const double Speed = glm::length(State.m_Velocity);
+	State.m_Acceleration = SlopeAcceleration;
+	if (HasFriction)
+	{
+		glm::dvec3 MotionUnitDirection{ 0.0 };
+		if (Speed <= c_RestSpeedThresholdInMetresPerSecond)
+		{
+			// (Practically) at rest: static friction holds it if it can (f_s <= mu_s N)
+			if (canStaticFrictionHoldBall(SlopeAcceleration, NewUnitNormal, State.m_FrictionCoefficients.m_StaticCoefficient, GravitationalAcceleration))
+			{
+				Events.m_HasComeToRest = !State.m_IsAtRest;
+				State.m_IsAtRest = true;
+				State.m_Velocity = glm::dvec3(0.0);
+				State.m_Acceleration = glm::dvec3(0.0);
+				return Events;	// Doesn't move: steps 4 and 5 would leave it where it is
+			}
+			// It can't: the ball starts sliding downhill (|a_9.14| > 0 here, or static friction would have held it)
+			MotionUnitDirection = glm::normalize(SlopeAcceleration);
+		}
+		else
+		{
+			MotionUnitDirection = State.m_Velocity / Speed;
+		}
+		State.m_Acceleration += calculateKineticFrictionAcceleration(MotionUnitDirection, NewUnitNormal, KineticCoefficient, GravitationalAcceleration);
+	}
+	State.m_IsAtRest = false;
 
-	// 4. Velocity (eq. 9.16), 5. position (eq. 9.17, or with the step's average velocity)
-	const glm::dvec3 NextVelocity = State.m_Velocity + State.m_Acceleration * TimeStepInSeconds;
+	// 4. Velocity (eq. 9.16). Friction may slow the ball to 0, never turn it around: if the step would, it stops there
+	glm::dvec3 NextVelocity = State.m_Velocity + State.m_Acceleration * TimeStepInSeconds;
+	if (KineticCoefficient > 0.0 && Speed > c_RestSpeedThresholdInMetresPerSecond && glm::dot(NextVelocity, State.m_Velocity) <= 0.0)
+	{
+		NextVelocity = glm::dvec3(0.0);
+	}
+
+	// 5. Position (eq. 9.17, or with the step's average velocity)
 	const glm::dvec3 VelocityUsedForPosition = Integration == PositionIntegration::AverageVelocity ? 0.5 * (State.m_Velocity + NextVelocity) : State.m_Velocity;
 	const glm::dvec3 NextCentrePosition = State.m_CentrePosition + VelocityUsedForPosition * TimeStepInSeconds;
 

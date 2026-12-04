@@ -406,6 +406,20 @@ std::optional<LoadedTerrainMesh> AssetLibrary::getOrLoadTerrainMesh(const std::f
 	return NewTerrainMesh;
 }
 
+std::uint32_t AssetLibrary::getOrCreateMeshModel(const std::string& CacheKey, const std::vector<Vulkanised::Vertex>& Vertices, const std::vector<std::uint32_t>& TriangleIndices)
+{
+	if (const auto CachedModel = m_CodeMadeModelIdentifiersByKey.find(CacheKey); CachedModel != m_CodeMadeModelIdentifiersByKey.end())
+	{
+		return CachedModel->second;
+	}
+
+	const std::uint32_t WhiteTextureIdentifier = m_Renderer.getDefaultWhiteTextureIdentifier();
+	const std::uint32_t MeshIdentifier = m_Renderer.loadMesh(Vertices, TriangleIndices, static_cast<int>(WhiteTextureIdentifier));
+	const std::uint32_t ModelIdentifier = m_Renderer.createModelFromSingleMesh(MeshIdentifier, WhiteTextureIdentifier);
+	m_CodeMadeModelIdentifiersByKey.emplace(CacheKey, ModelIdentifier);
+	return ModelIdentifier;
+}
+
 std::shared_ptr<const SpriteSheet> AssetLibrary::getOrLoadSpriteSheet(const std::filesystem::path& SpriteSheetRelativePath)
 {
 	const std::filesystem::path AbsoluteSpriteSheetPath = convertToAbsoluteAssetPath(SpriteSheetRelativePath);

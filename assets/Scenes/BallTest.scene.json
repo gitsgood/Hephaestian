@@ -34,7 +34,13 @@
          "parent": "TestRelief",
          "position": [-5, 5, 0],
          "primitive": "sphere",
-         "rollingBall": { "radius": 0.25, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true }
+         "rollingBall": { "radius": 0.25, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true, "staticFriction": 0, "kineticFriction": 0 }
+      },
+      {
+         "id": "RoughPatch",
+         "parent": "TestRelief",
+         "position": [0, 0, 0],
+         "frictionArea": { "radius": 3, "staticFriction": 0.5, "kineticFriction": 0.4, "colour": [0.85, 0.35, 0.15] }
       }
    ],
    "activeCamera": "PlayerCamera"

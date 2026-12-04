@@ -199,6 +199,7 @@ struct SceneFileEntity
 	std::optional<SceneFileAudioBlock> m_Audio;							///< "audio"
 	std::optional<SceneFileAudioListenerBlock> m_AudioListener;			///< "audioListener"
 	std::optional<BallSimulation::SceneFileRollingBallBlock> m_RollingBall;	///< "rollingBall": task 2.1 (see BallSimulation/RollingBallSceneBlock.h)
+	std::optional<BallSimulation::SceneFileFrictionAreaBlock> m_FrictionArea;	///< "frictionArea": task 2.3 (see BallSimulation/FrictionArea.h)
 };
 
 /**
@@ -337,7 +338,8 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileEntity>
 		"spriteAnimation", &T::m_SpriteAnimation,
 		"audio", &T::m_Audio,
 		"audioListener", &T::m_AudioListener,
-		"rollingBall", &T::m_RollingBall);
+		"rollingBall", &T::m_RollingBall,
+		"frictionArea", &T::m_FrictionArea);
 };
 
 template <>

@@ -1,6 +1,7 @@
 /**
  * @file RollingBallSceneBlock.h
- * @brief The scene file's "rollingBall" block (task 2.1). Plain data read and written by glaze, like ECS/SceneFile.h.
+ * @brief The scene file's "rollingBall" (task 2.1) and "frictionArea" (task 2.3) blocks. Plain data read and written by
+ * glaze, like ECS/SceneFile.h.
  *
  * A rolling ball is an entity that is a CHILD of a "terrainMesh" entity with the "regular" triangulation: its "position" is
  * then in the terrain's local frame (z up, metres, after T(-origin)), the frame the simulation works in, and it is drawn with
@@ -9,8 +10,10 @@
  *
  * @code{.json}
  * { "id": "Ball", "parent": "TestRelief", "position": [3, 4, 0], "primitive": "sphere",
- *   "rollingBall": { "radius": 0.25, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true } }
+ *   "rollingBall": { "radius": 0.25, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true,
+ *                    "staticFriction": 0, "kineticFriction": 0 } }
  * @endcode
+ * A friction area: see FrictionArea.h.
  */
 #ifndef HEPHAESTIAN_BALLSIMULATION_ROLLINGBALLSCENEBLOCK_H
 #define HEPHAESTIAN_BALLSIMULATION_ROLLINGBALLSCENEBLOCK_H
@@ -32,6 +35,20 @@ struct SceneFileRollingBallBlock
 	std::array<double, 3> m_InitialVelocity{ 0.0, 0.0, 0.0 };		///< "initialVelocity": v0 (m/s, terrain's local frame; the part along the normal is removed)
 	std::string m_IntegrationName{ "notes" };						///< "integration": "notes" (eq. 9.17) or "averageVelocity"
 	bool m_IsLoggingEnabled{ true };								///< "log": writes the trajectory to a CSV file (see RollingBallSimulation.h)
+	double m_StaticFrictionCoefficient{ 0.0 };						///< "staticFriction": mu_s outside every friction area (task 2.3, FrictionArea.h)
+	double m_KineticFrictionCoefficient{ 0.0 };						///< "kineticFriction": mu_k outside every friction area
+};
+
+/**
+ * @brief "frictionArea": a circle of the parent terrain with its own friction coefficients, marked by an overlay (task 2.3,
+ * see FrictionArea.h). The entity's "position" is the centre, in the terrain's local frame.
+ */
+struct SceneFileFrictionAreaBlock
+{
+	double m_RadiusInMetres{ 3.0 };									///< "radius" (metres)
+	double m_StaticFrictionCoefficient{ 0.1 };						///< "staticFriction": mu_s
+	double m_KineticFrictionCoefficient{ 0.05 };					///< "kineticFriction": mu_k
+	std::array<float, 3> m_Colour{ 0.85f, 0.35f, 0.15f };			///< "colour": the marking's colour (RGB, 0 to 1)
 };
 
 }
@@ -45,7 +62,20 @@ struct glz::meta<Hephaestian::BallSimulation::SceneFileRollingBallBlock>
 		"radius", &T::m_RadiusInMetres,
 		"initialVelocity", &T::m_InitialVelocity,
 		"integration", &T::m_IntegrationName,
-		"log", &T::m_IsLoggingEnabled);
+		"log", &T::m_IsLoggingEnabled,
+		"staticFriction", &T::m_StaticFrictionCoefficient,
+		"kineticFriction", &T::m_KineticFrictionCoefficient);
+};
+
+template <>
+struct glz::meta<Hephaestian::BallSimulation::SceneFileFrictionAreaBlock>
+{
+	using T = Hephaestian::BallSimulation::SceneFileFrictionAreaBlock;
+	static constexpr auto value = glz::object(
+		"radius", &T::m_RadiusInMetres,
+		"staticFriction", &T::m_StaticFrictionCoefficient,
+		"kineticFriction", &T::m_KineticFrictionCoefficient,
+		"colour", &T::m_Colour);
 };
 /// @endcond
 

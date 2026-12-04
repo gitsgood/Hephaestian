@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <string>
 #include <utility>
 
@@ -16,6 +17,7 @@
 #include <Vulkanised/utils/FileUtils.h>
 
 #include "Hephaestian/Assets/AssetLibrary.h"
+#include "Hephaestian/BallSimulation/FrictionArea.h"
 #include "Hephaestian/BallSimulation/RollingBallSimulation.h"
 #include "Hephaestian/Core/HashMap.h"
 #include "Hephaestian/ECS/Components.h"
@@ -114,6 +116,31 @@ namespace
 			if (CurrentMode == BillboardMode) { return CurrentName; }
 		}
 		return "none";
+	}
+
+	/**
+	 * @brief Reads a "staticFriction" / "kineticFriction" pair (task 2.3): negatives become 0, and a kinetic coefficient
+	 * above the static one is kept but warned about (real materials have mu_k < mu_s, OpenStax University Physics Vol. 1, 6.2).
+	 * @param StaticCoefficient mu_s as written.
+	 * @param KineticCoefficient mu_k as written.
+	 * @param SceneFilePath For the warnings.
+	 * @param SceneIdentifier For the warnings.
+	 * @return The coefficients.
+	 */
+	[[nodiscard]] BallSimulation::FrictionCoefficients readFrictionCoefficients(double StaticCoefficient, double KineticCoefficient,
+		const std::filesystem::path& SceneFilePath, std::string_view SceneIdentifier)
+	{
+		if (StaticCoefficient < 0.0 || KineticCoefficient < 0.0)
+		{
+			LOGW("Scene {}: entity '{}' has a negative friction coefficient, using 0 instead.", SceneFilePath.filename().string(), SceneIdentifier);
+		}
+		const BallSimulation::FrictionCoefficients Coefficients{ std::max(StaticCoefficient, 0.0), std::max(KineticCoefficient, 0.0) };
+		if (Coefficients.m_KineticCoefficient > Coefficients.m_StaticCoefficient)
+		{
+			LOGW("Scene {}: entity '{}' has kineticFriction {} above staticFriction {} (real surfaces have kinetic < static).", SceneFilePath.filename().string(),
+				SceneIdentifier, Coefficients.m_KineticCoefficient, Coefficients.m_StaticCoefficient);
+		}
+		return Coefficients;
 	}
 }
 
@@ -460,6 +487,8 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 			NewBall.m_StartPosition = glm::dvec3(EntityDescription.m_Position[0], EntityDescription.m_Position[1], EntityDescription.m_Position[2]);
 			NewBall.m_InitialVelocity = glm::dvec3(BallDescription.m_InitialVelocity[0], BallDescription.m_InitialVelocity[1], BallDescription.m_InitialVelocity[2]);
 			NewBall.m_IsLoggingEnabled = BallDescription.m_IsLoggingEnabled;
+			NewBall.m_BaseFriction = readFrictionCoefficients(BallDescription.m_StaticFrictionCoefficient, BallDescription.m_KineticFrictionCoefficient,
+				SceneFilePath, SceneIdentifier);
 			if (const std::optional<BallSimulation::PositionIntegration> ParsedIntegration = BallSimulation::parsePositionIntegrationName(BallDescription.m_IntegrationName))
 			{
 				NewBall.m_Integration = ParsedIntegration.value();
@@ -469,6 +498,19 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 				LOGW("Scene {}: entity '{}' asks for an unknown integration '{}' (notes or averageVelocity): using notes.", SceneFilePath.filename().string(), SceneIdentifier, BallDescription.m_IntegrationName);
 			}
 			m_Registry.emplace<BallSimulation::RollingBallComponent>(NewEntity, NewBall);
+		}
+
+		// Task 2.3: a friction area of its parent terrain. Its overlay is built below, once its parent is attached.
+		if (EntityDescription.m_FrictionArea.has_value())
+		{
+			const BallSimulation::SceneFileFrictionAreaBlock& AreaDescription = EntityDescription.m_FrictionArea.value();
+			BallSimulation::FrictionAreaComponent NewArea{};
+			NewArea.m_RadiusInMetres = std::max(AreaDescription.m_RadiusInMetres, 0.0);
+			NewArea.m_Coefficients = readFrictionCoefficients(AreaDescription.m_StaticFrictionCoefficient, AreaDescription.m_KineticFrictionCoefficient,
+				SceneFilePath, SceneIdentifier);
+			NewArea.m_OverlayColour = convertArrayToVector(AreaDescription.m_Colour);
+			NewArea.m_IsOverlayVisibleAtLoad = EntityDescription.m_IsVisible.value_or(true);
+			m_Registry.emplace<BallSimulation::FrictionAreaComponent>(NewEntity, NewArea);
 		}
 	}
 	if (m_Registry.view<Components::AudioListenerComponent>().size() > 1)
@@ -495,6 +537,41 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 			continue;
 		}
 		attachEntityToParent(FoundChild->second, FoundParent->second);	// Refuses (and logs) cycles
+	}
+
+	// Task 2.3: mark every friction area on its terrain (needs the parent, hence after step 3)
+	for (const auto [AreaEntity, Area, AreaTransform] : m_Registry.view<BallSimulation::FrictionAreaComponent, const Components::TransformComponent>().each())
+	{
+		const std::string& AreaName = m_Registry.get<Components::NameComponent>(AreaEntity).m_EntityName;
+		const auto* AreaParent = m_Registry.try_get<Components::ParentEntityComponent>(AreaEntity);
+		const auto* ParentTerrain = AreaParent != nullptr ? m_Registry.try_get<Components::TerrainMeshComponent>(AreaParent->m_ParentEntity) : nullptr;
+		if (ParentTerrain == nullptr || ParentTerrain->m_RegularGrid == nullptr)
+		{
+			LOGW("Scene {}: friction area '{}' needs a parent with a \"terrainMesh\" using the \"regular\" triangulation: it has no effect.", SceneFilePath.filename().string(), AreaName);
+			continue;
+		}
+
+		const BallSimulation::FrictionArea AreaForPhysics{ glm::dvec2(AreaTransform.m_LocalPosition), Area.m_RadiusInMetres, Area.m_Coefficients };
+		const glm::dvec3 AreaLocalPosition{ AreaTransform.m_LocalPosition };
+		const BallSimulation::FrictionAreaOverlayGeometry Overlay = BallSimulation::buildFrictionAreaOverlayGeometry(*ParentTerrain->m_RegularGrid, AreaForPhysics,
+			AreaLocalPosition, Area.m_OverlayColour);
+		Area.m_MarkedTriangleCount = Overlay.m_TriangleCount;
+		if (Overlay.m_TriangleCount == 0)
+		{
+			LOGW("Scene {}: friction area '{}' at ({:.2f}, {:.2f}), radius {} m, holds no triangle centroid of its terrain: it has no effect.", SceneFilePath.filename().string(),
+				AreaName, AreaLocalPosition.x, AreaLocalPosition.y, Area.m_RadiusInMetres);
+			continue;
+		}
+
+		// Everything the geometry depends on is in the key, so a reload reuses the upload
+		const std::string OverlayKey = std::format("frictionArea|{}|{}|{}|{}|{}|{}|{}|{}|{}", static_cast<const void*>(ParentTerrain->m_RegularGrid.get()),
+			AreaLocalPosition.x, AreaLocalPosition.y, AreaLocalPosition.z, Area.m_RadiusInMetres, Area.m_OverlayColour.r, Area.m_OverlayColour.g, Area.m_OverlayColour.b,
+			BallSimulation::c_FrictionAreaOverlayLiftInMetres);
+		const std::uint32_t OverlayModelIdentifier = AssetLibraryToLoadFrom.getOrCreateMeshModel(OverlayKey, Overlay.m_Vertices, Overlay.m_TriangleIndices);
+		Components::ModelRendererComponent& OverlayRenderer = m_Registry.emplace_or_replace<Components::ModelRendererComponent>(AreaEntity, OverlayModelIdentifier);
+		OverlayRenderer.m_IsVisible = Area.m_IsOverlayVisibleAtLoad;
+		LOG("Friction area '{}': {} triangles within {} m of ({:.2f}, {:.2f}), static {}, kinetic {}.", AreaName, Overlay.m_TriangleCount, Area.m_RadiusInMetres,
+			AreaLocalPosition.x, AreaLocalPosition.y, Area.m_Coefficients.m_StaticCoefficient, Area.m_Coefficients.m_KineticCoefficient);
 	}
 
 	// 4. ACTIVE CAMERA: the one asked for, or else the first camera in the file
@@ -624,7 +701,7 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 			EntityDescription.m_TerrainMesh = SceneFile::SceneFileTerrainMeshBlock{ TerrainMesh->m_PointCloudAssetName, std::string(Assets::getTerrainTriangulationName(TerrainMesh->m_Triangulation)),
 				TerrainMesh->m_CellSizeInMetres, TerrainMesh->m_MaximumEdgeLengthInMetres, TerrainMesh->m_MaximumFillDistanceInMetres };
 		}
-		else if (ModelRenderer != nullptr)
+		else if (ModelRenderer != nullptr && !m_Registry.all_of<BallSimulation::FrictionAreaComponent>(CurrentEntity))	// An area's overlay is rebuilt from its block
 		{
 			LOGW("Saving scene: entity '{}' draws a model that wasn't loaded from a scene file, so it's saved without it.", EntityDescription.m_SceneIdentifier);
 		}
@@ -712,7 +789,13 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 			EntityDescription.m_Position = { static_cast<float>(RollingBall->m_StartPosition.x), static_cast<float>(RollingBall->m_StartPosition.y), static_cast<float>(RollingBall->m_StartPosition.z) };
 			EntityDescription.m_RollingBall = BallSimulation::SceneFileRollingBallBlock{ RollingBall->m_RadiusInMetres,
 				{ RollingBall->m_InitialVelocity.x, RollingBall->m_InitialVelocity.y, RollingBall->m_InitialVelocity.z },
-				std::string(BallSimulation::getPositionIntegrationName(RollingBall->m_Integration)), RollingBall->m_IsLoggingEnabled };
+				std::string(BallSimulation::getPositionIntegrationName(RollingBall->m_Integration)), RollingBall->m_IsLoggingEnabled,
+				RollingBall->m_BaseFriction.m_StaticCoefficient, RollingBall->m_BaseFriction.m_KineticCoefficient };
+		}
+		if (const auto* FrictionArea = m_Registry.try_get<BallSimulation::FrictionAreaComponent>(CurrentEntity))
+		{
+			EntityDescription.m_FrictionArea = BallSimulation::SceneFileFrictionAreaBlock{ FrictionArea->m_RadiusInMetres, FrictionArea->m_Coefficients.m_StaticCoefficient,
+				FrictionArea->m_Coefficients.m_KineticCoefficient, convertVectorToArrayForSceneFile(FrictionArea->m_OverlayColour) };
 		}
 
 		SceneFileToWrite.m_Entities.push_back(std::move(EntityDescription));

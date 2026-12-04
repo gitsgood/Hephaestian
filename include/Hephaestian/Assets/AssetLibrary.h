@@ -119,6 +119,20 @@ public:
 		double CellSizeInMetres, double MaximumEdgeLengthInMetres, double MaximumFillDistanceInMetres);
 
 	/**
+	 * @brief A model of one mesh made in code (e.g. task 2.3's friction area overlays), uploaded the first time its key is
+	 * asked for, then shared.
+	 *
+	 * The key must describe everything the geometry was made from: the same key always returns the first upload (so
+	 * reloading a scene doesn't upload it again, models are never freed: see releaseAssetsUnusedByScene).
+	 * Untextured (white), lit, coloured by its vertices.
+	 * @param CacheKey Unique description of the geometry.
+	 * @param Vertices The vertices.
+	 * @param TriangleIndices Three per triangle.
+	 * @return The renderer's model identifier.
+	 */
+	[[nodiscard]] std::uint32_t getOrCreateMeshModel(const std::string& CacheKey, const std::vector<Vulkanised::Vertex>& Vertices, const std::vector<std::uint32_t>& TriangleIndices);
+
+	/**
 	 * @brief A sound file (.mp3, .wav, .flac, .ogg), loaded on first use.
 	 *
 	 * Decoded whole if it's short, streamed while playing if it's long (see AudioEngine). Shared by everything playing it.
@@ -170,6 +184,7 @@ private:
 	HashMap<std::string, LoadedPointCloud> m_PointCloudsByAbsolutePathAndColouring;		///< Point cloud cache, "<path>|<colouring>" (their geometry stays, like models)
 	HashMap<std::string, std::shared_ptr<const PointCloudLocalPoints>> m_PointCloudLocalPointsByAbsolutePath;	///< Each file's points in the local frame (CPU side)
 	HashMap<std::string, LoadedTerrainMesh> m_TerrainMeshesByKey;	///< Terrain mesh cache, "<path>|<triangulation>|<cell size>|<edge length>|<fill distance>"
+	HashMap<std::string, std::uint32_t> m_CodeMadeModelIdentifiersByKey;	///< getOrCreateMeshModel's cache
 };
 
 }

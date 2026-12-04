@@ -130,6 +130,45 @@ std::optional<TerrainTriangle> findTerrainTriangleUnderPoint(const Assets::Regul
 	return std::nullopt;	// In the half of the square whose triangle is off the terrain
 }
 
+std::uint32_t getTerrainTriangleIndexCount(const Assets::RegularTerrainGrid& Grid)
+{
+	if (Grid.m_ColumnCount < 2 || Grid.m_RowCount < 2 || Grid.m_CellHeights.empty())
+	{
+		return 0;
+	}
+	return static_cast<std::uint32_t>((Grid.m_ColumnCount - 1) * (Grid.m_RowCount - 1) * 2);
+}
+
+std::optional<std::array<glm::dvec3, 3>> getTerrainTriangleCorners(const Assets::RegularTerrainGrid& Grid, std::uint32_t TriangleIndex)
+{
+	if (TriangleIndex >= getTerrainTriangleIndexCount(Grid))
+	{
+		return std::nullopt;
+	}
+
+	// Undo TriangleIndex = (Row (columns - 1) + Column) 2 (+ 1): the square, then which half
+	const std::size_t SquareIndex = TriangleIndex / 2;
+	const bool IsUpperTriangle = (TriangleIndex % 2) == 1;
+	const std::size_t Column = SquareIndex % (Grid.m_ColumnCount - 1);
+	const std::size_t Row = SquareIndex / (Grid.m_ColumnCount - 1);
+
+	// Same rule as findTerrainTriangleUnderPoint and the mesh: every corner on the terrain
+	const std::size_t ThirdCornerColumn = IsUpperTriangle ? Column : Column + 1;
+	const std::size_t ThirdCornerRow = IsUpperTriangle ? Row + 1 : Row;
+	if (!Grid.isCellOnTerrain(Column, Row) || !Grid.isCellOnTerrain(Column + 1, Row + 1) || !Grid.isCellOnTerrain(ThirdCornerColumn, ThirdCornerRow))
+	{
+		return std::nullopt;
+	}
+
+	const glm::dvec3 LowerLeft = Grid.getCellMidpoint(Column, Row);
+	const glm::dvec3 UpperRight = Grid.getCellMidpoint(Column + 1, Row + 1);
+	if (IsUpperTriangle)
+	{
+		return std::array<glm::dvec3, 3>{ LowerLeft, UpperRight, Grid.getCellMidpoint(Column, Row + 1) };	// (LL, UR, UL)
+	}
+	return std::array<glm::dvec3, 3>{ LowerLeft, Grid.getCellMidpoint(Column + 1, Row), UpperRight };		// (LL, LR, UR)
+}
+
 double calculateSignedDistanceToTrianglePlane(const glm::dvec3& Point, const TerrainTriangle& Triangle)
 {
 	// y = (P - P0) . n: the projection of P - P0 onto the unit normal (eq. 9.9), any corner works as P0

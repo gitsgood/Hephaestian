@@ -78,6 +78,24 @@ struct TerrainTriangle
 [[nodiscard]] std::optional<TerrainTriangle> findTerrainTriangleUnderPoint(const Assets::RegularTerrainGrid& Grid, const glm::dvec2& PointXY);
 
 /**
+ * @brief How many triangle indices the grid has: two per square between midpoints, (columns - 1) (rows - 1) 2. Some of them
+ * have no triangle (a corner off the terrain): see getTerrainTriangleCorners.
+ * @param Grid The regular terrain.
+ * @return The count (0 for a grid smaller than 2 x 2).
+ */
+[[nodiscard]] std::uint32_t getTerrainTriangleIndexCount(const Assets::RegularTerrainGrid& Grid);
+
+/**
+ * @brief A triangle's corners by its index (the same numbering as TerrainTriangle::m_TriangleIndex, task 2.3 walks every
+ * triangle with it to find the ones in a friction area).
+ * @param Grid The regular terrain.
+ * @param TriangleIndex (Row (columns - 1) + Column) 2, + 1 for the square's upper triangle.
+ * @return The corners, counter-clockwise seen from above, or std::nullopt if the index is out of range or the triangle has
+ * a corner off the terrain (no triangle there).
+ */
+[[nodiscard]] std::optional<std::array<glm::dvec3, 3>> getTerrainTriangleCorners(const Assets::RegularTerrainGrid& Grid, std::uint32_t TriangleIndex);
+
+/**
  * @brief The signed distance from a point to a triangle's plane, along its normal: y = (P - P0) . n (notes 9.7.2, eq. 9.9).
  * @param Point The point (e.g. the ball's centre).
  * @param Triangle The triangle.
