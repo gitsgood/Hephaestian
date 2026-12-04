@@ -143,11 +143,23 @@ void RollingBallSimulation::update(entt::registry& Registry, double FrameTimeInS
 	std::uint32_t StepsThisFrame{ 0 };
 	while (m_AccumulatedTimeInSeconds >= c_FixedTimeStepInSeconds && StepsThisFrame < c_MaximumStepsPerFrame)
 	{
+		// 1. Every ball takes its own step (notes 9.6 + friction + obstacles), remembering where it started
+		struct SteppedBall
+		{
+			entt::entity m_Entity{ entt::null };
+			RollingBallComponent* m_Ball{ nullptr };
+			entt::entity m_TerrainEntity{ entt::null };
+			glm::dvec3 m_StartPosition{ 0.0 };	///< P0 of eqs. 9.19 / 9.20
+			RollingBallStepEvents m_Events;
+			std::string_view m_HitObstacleName;
+			std::string_view m_HitBallName;		///< Task 2.5
+		};
+		std::vector<SteppedBall> SteppedBalls;
 		for (const auto [BallEntity, Ball] : RollingBalls.each())
 		{
 			if (!Ball.m_HasBeenPlaced || Ball.m_State.m_IsStopped)
 			{
-				continue;
+				continue;	// A ball stopped at the terrain's edge has left the simulation (it doesn't collide either)
 			}
 			const Assets::RegularTerrainGrid* TerrainGrid = findParentTerrainGrid(Registry, BallEntity);
 			if (TerrainGrid == nullptr)
@@ -156,31 +168,58 @@ void RollingBallSimulation::update(entt::registry& Registry, double FrameTimeInS
 			}
 
 			static const TerrainSurroundings NoSurroundings{};
-			const auto FoundSurroundings = SurroundingsByTerrain.find(Registry.get<Components::ParentEntityComponent>(BallEntity).m_ParentEntity);
+			const entt::entity TerrainEntity = Registry.get<Components::ParentEntityComponent>(BallEntity).m_ParentEntity;
+			const auto FoundSurroundings = SurroundingsByTerrain.find(TerrainEntity);
 			const TerrainSurroundings& Surroundings = FoundSurroundings != SurroundingsByTerrain.end() ? FoundSurroundings->second : NoSurroundings;
-			const RollingBallStepEvents StepEvents = stepRollingBall(Ball.m_State, *TerrainGrid, Ball.m_RadiusInMetres, c_FixedTimeStepInSeconds, Ball.m_Integration,
+
+			SteppedBall& Stepped = SteppedBalls.emplace_back(SteppedBall{ BallEntity, &Ball, TerrainEntity, Ball.m_State.m_CentrePosition });
+			Stepped.m_Events = stepRollingBall(Ball.m_State, *TerrainGrid, Ball.m_RadiusInMetres, c_FixedTimeStepInSeconds, Ball.m_Integration,
 				Ball.m_BaseFriction, Surroundings.m_FrictionAreas, Surroundings.m_Obstacles);
 			++Ball.m_StepCount;
+			if (Stepped.m_Events.m_HitObstacleIndex.has_value())
+			{
+				Stepped.m_HitObstacleName = Registry.get<Components::NameComponent>(Surroundings.m_ObstacleEntities[Stepped.m_Events.m_HitObstacleIndex.value()]).m_EntityName;
+			}
+		}
 
-			std::string_view HitObstacleName;
-			if (StepEvents.m_HitObstacleIndex.has_value())
+		// 2. Task 2.5: every pair of balls on the same terrain (notes 9.7.4 and 9.7.5)
+		for (std::size_t FirstIndex{ 0 }; FirstIndex < SteppedBalls.size(); ++FirstIndex)
+		{
+			for (std::size_t SecondIndex{ FirstIndex + 1 }; SecondIndex < SteppedBalls.size(); ++SecondIndex)
 			{
-				HitObstacleName = Registry.get<Components::NameComponent>(Surroundings.m_ObstacleEntities[StepEvents.m_HitObstacleIndex.value()]).m_EntityName;
-				LOG("Rolling ball '{}' hit obstacle '{}' after {:.3f} s at ({:.3f}, {:.3f}), bouncing off at {:.3f} m/s.", Registry.get<Components::NameComponent>(BallEntity).m_EntityName,
-					HitObstacleName, static_cast<double>(Ball.m_StepCount) * c_FixedTimeStepInSeconds, Ball.m_State.m_CentrePosition.x, Ball.m_State.m_CentrePosition.y,
-					glm::length(Ball.m_State.m_Velocity));
+				SteppedBall& First = SteppedBalls[FirstIndex];
+				SteppedBall& Second = SteppedBalls[SecondIndex];
+				if (First.m_TerrainEntity == Second.m_TerrainEntity && collideBalls(*First.m_Ball, First.m_StartPosition, *Second.m_Ball, Second.m_StartPosition))
+				{
+					First.m_HitBallName = Registry.get<Components::NameComponent>(Second.m_Entity).m_EntityName;
+					Second.m_HitBallName = Registry.get<Components::NameComponent>(First.m_Entity).m_EntityName;
+					LOG("Rolling balls '{}' and '{}' collided after {:.3f} s, now at {:.3f} and {:.3f} m/s.", Second.m_HitBallName, First.m_HitBallName,
+						static_cast<double>(First.m_Ball->m_StepCount) * c_FixedTimeStepInSeconds, glm::length(First.m_Ball->m_State.m_Velocity),
+						glm::length(Second.m_Ball->m_State.m_Velocity));
+				}
 			}
-			writeLogRow(BallEntity, Ball, StepEvents, HitObstacleName);
-			if (StepEvents.m_HasComeToRest)
+		}
+
+		// 3. Logs, once everything in this step has happened
+		for (const SteppedBall& Stepped : SteppedBalls)
+		{
+			const RollingBallComponent& Ball = *Stepped.m_Ball;
+			const std::string& BallName = Registry.get<Components::NameComponent>(Stepped.m_Entity).m_EntityName;
+			const double ElapsedTimeInSeconds = static_cast<double>(Ball.m_StepCount) * c_FixedTimeStepInSeconds;
+			writeLogRow(Stepped.m_Entity, Ball, Stepped.m_Events, Stepped.m_HitObstacleName, Stepped.m_HitBallName);
+			if (!Stepped.m_HitObstacleName.empty())
 			{
-				LOG("Rolling ball '{}' came to rest after {:.3f} s at ({:.3f}, {:.3f}, {:.3f}) (static friction {}).", Registry.get<Components::NameComponent>(BallEntity).m_EntityName,
-					static_cast<double>(Ball.m_StepCount) * c_FixedTimeStepInSeconds, Ball.m_State.m_CentrePosition.x, Ball.m_State.m_CentrePosition.y,
-					Ball.m_State.m_CentrePosition.z, Ball.m_State.m_FrictionCoefficients.m_StaticCoefficient);
+				LOG("Rolling ball '{}' hit obstacle '{}' after {:.3f} s at ({:.3f}, {:.3f}), bouncing off at {:.3f} m/s.", BallName, Stepped.m_HitObstacleName,
+					ElapsedTimeInSeconds, Ball.m_State.m_CentrePosition.x, Ball.m_State.m_CentrePosition.y, glm::length(Ball.m_State.m_Velocity));
 			}
-			if (StepEvents.m_HasStoppedAtTerrainEdge)
+			if (Stepped.m_Events.m_HasComeToRest)
 			{
-				LOG("Rolling ball '{}' reached the edge of the terrain after {:.3f} s and stopped.", Registry.get<Components::NameComponent>(BallEntity).m_EntityName,
-					static_cast<double>(Ball.m_StepCount) * c_FixedTimeStepInSeconds);
+				LOG("Rolling ball '{}' came to rest after {:.3f} s at ({:.3f}, {:.3f}, {:.3f}) (static friction {}).", BallName, ElapsedTimeInSeconds, Ball.m_State.m_CentrePosition.x,
+					Ball.m_State.m_CentrePosition.y, Ball.m_State.m_CentrePosition.z, Ball.m_State.m_FrictionCoefficients.m_StaticCoefficient);
+			}
+			if (Stepped.m_Events.m_HasStoppedAtTerrainEdge)
+			{
+				LOG("Rolling ball '{}' reached the edge of the terrain after {:.3f} s and stopped.", BallName, ElapsedTimeInSeconds);
 			}
 		}
 		m_AccumulatedTimeInSeconds -= c_FixedTimeStepInSeconds;
@@ -257,11 +296,54 @@ void RollingBallSimulation::placeBall(entt::registry& Registry, entt::entity Bal
 		c_FixedTimeStepInSeconds, c_GravitationalAccelerationInMetresPerSecondSquared, getPositionIntegrationName(Ball.m_Integration));
 	*LogFile << std::format("# Friction outside areas: static {}, kinetic {}; at rest at or below {} m/s\n", Ball.m_BaseFriction.m_StaticCoefficient,
 		Ball.m_BaseFriction.m_KineticCoefficient, c_RestSpeedThresholdInMetresPerSecond);
-	*LogFile << "# Terrain's local frame: z up, metres, seconds. Position = the ball's centre. Event: newTriangle (eqs. 9.29 and 9.18 applied), hitObstacle:<name> (eq. 9.18 on the obstacle), atRest, stoppedAtEdge\n";
+	*LogFile << "# Terrain's local frame: z up, metres, seconds. Position = the ball's centre. Event: newTriangle (eqs. 9.29 and 9.18 applied), hitObstacle:<name> (eq. 9.18 on the obstacle), hitBall:<name> (eqs. 9.22, 9.25 - 9.28), atRest, stoppedAtEdge\n";
 	*LogFile << "step,time,x,y,z,vx,vy,vz,speed,ax,ay,az,triangle,staticFriction,kineticFriction,event\n";
 	m_LogFilesByBall[BallEntity] = std::move(LogFile);
 	LOG("Rolling ball '{}' logs its trajectory to {}", BallName, LogFilePath.string());
-	writeLogRow(BallEntity, Ball, {}, {});	// Step 0: the start
+	writeLogRow(BallEntity, Ball, {}, {}, {});	// Step 0: the start
+}
+
+bool collideBalls(RollingBallComponent& FirstBall, const glm::dvec3& FirstStartPosition, RollingBallComponent& SecondBall, const glm::dvec3& SecondStartPosition)
+{
+	RollingBallState& First = FirstBall.m_State;
+	RollingBallState& Second = SecondBall.m_State;
+
+	// Detection: the first contact during this step (eq. 9.22), along each ball's straight path of the step
+	const glm::dvec3 FirstDisplacement = First.m_CentrePosition - FirstStartPosition;
+	const glm::dvec3 SecondDisplacement = Second.m_CentrePosition - SecondStartPosition;
+	const std::optional<double> ContactTime = calculateBallCollisionTime(FirstStartPosition, FirstDisplacement, SecondStartPosition, SecondDisplacement,
+		FirstBall.m_RadiusInMetres + SecondBall.m_RadiusInMetres);
+	if (!ContactTime.has_value())
+	{
+		return false;
+	}
+
+	// Response at the moment of contact: where they were then (eqs. 9.19, 9.20), d between the centres, eqs. 9.25 - 9.28
+	const glm::dvec3 FirstContactPosition = FirstStartPosition + ContactTime.value() * FirstDisplacement;
+	const glm::dvec3 SecondContactPosition = SecondStartPosition + ContactTime.value() * SecondDisplacement;
+	const glm::dvec3 CentreToCentre = SecondContactPosition - FirstContactPosition;
+	const double CentreDistance = glm::length(CentreToCentre);
+	if (CentreDistance <= 0.0)
+	{
+		return false;	// Same centre: no direction to collide along (can't happen with radii > 0 unless placed so)
+	}
+	const std::optional<std::pair<glm::dvec3, glm::dvec3>> VelocitiesAfter = calculateElasticCollisionVelocities(First.m_Velocity, FirstBall.m_MassInKilograms,
+		Second.m_Velocity, SecondBall.m_MassInKilograms, CentreToCentre / CentreDistance);
+	if (!VelocitiesAfter.has_value())
+	{
+		return false;	// Not moving towards each other along d
+	}
+
+	// The balls never fly (notes 9.9): each new velocity loses any part along its own triangle's normal (d can be tilted
+	// when they're on differently tilted triangles; on a shared plane this removes nothing)
+	First.m_Velocity = VelocitiesAfter->first - glm::dot(VelocitiesAfter->first, First.m_TriangleUnitNormal) * First.m_TriangleUnitNormal;
+	Second.m_Velocity = VelocitiesAfter->second - glm::dot(VelocitiesAfter->second, Second.m_TriangleUnitNormal) * Second.m_TriangleUnitNormal;
+
+	// Finish the step from the contact: the rest of it, (1 - t) dt, with the new velocities
+	const double RemainingTimeInSeconds = (1.0 - ContactTime.value()) * c_FixedTimeStepInSeconds;
+	First.m_CentrePosition = FirstContactPosition + RemainingTimeInSeconds * First.m_Velocity;
+	Second.m_CentrePosition = SecondContactPosition + RemainingTimeInSeconds * Second.m_Velocity;
+	return true;
 }
 
 StaticObstacle makeStaticObstacle(const StaticObstacleComponent& ObstacleComponent, const Components::TransformComponent& ObstacleTransform)
@@ -272,7 +354,8 @@ StaticObstacle makeStaticObstacle(const StaticObstacleComponent& ObstacleCompone
 		std::atan2(static_cast<double>(BoxXAxis.y), static_cast<double>(BoxXAxis.x)) };
 }
 
-void RollingBallSimulation::writeLogRow(entt::entity BallEntity, const RollingBallComponent& Ball, const RollingBallStepEvents& Events, std::string_view HitObstacleName)
+void RollingBallSimulation::writeLogRow(entt::entity BallEntity, const RollingBallComponent& Ball, const RollingBallStepEvents& Events, std::string_view HitObstacleName,
+	std::string_view HitBallName)
 {
 	const auto FoundLogFile = m_LogFilesByBall.find(BallEntity);
 	if (FoundLogFile == m_LogFilesByBall.end())
@@ -285,6 +368,7 @@ void RollingBallSimulation::writeLogRow(entt::entity BallEntity, const RollingBa
 	std::string EventNames;
 	if (Events.m_HasRolledOntoNewTriangle) { EventNames += "newTriangle"; }
 	if (Events.m_HitObstacleIndex.has_value()) { EventNames += std::format("{}hitObstacle:{}", EventNames.empty() ? "" : ";", HitObstacleName); }
+	if (!HitBallName.empty()) { EventNames += std::format("{}hitBall:{}", EventNames.empty() ? "" : ";", HitBallName); }
 	if (Events.m_HasComeToRest) { EventNames += EventNames.empty() ? "atRest" : ";atRest"; }
 	if (Events.m_HasStoppedAtTerrainEdge) { EventNames += EventNames.empty() ? "stoppedAtEdge" : ";stoppedAtEdge"; }
 	*FoundLogFile->second << std::format("{},{:.6f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{:.9f},{},{},{},{}\n", Ball.m_StepCount,

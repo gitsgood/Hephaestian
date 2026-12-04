@@ -95,6 +95,7 @@ struct ModelRendererComponent
 	bool m_IsVisible{ true };									///< Hidden while false
 	std::optional<std::uint32_t> m_TextureOverrideIdentifier;	///< When set, every piece of the model uses this texture instead of its own
 	std::uint32_t m_RenderFlags{ 0 };							///< Vulkanised::RenderInstanceFlags for every piece (e.g. c_DrawAsPoints | c_Unlit for point clouds)
+	glm::vec4 m_Tint{ 1.0f };									///< Multiplies every piece's colour (e.g. a rolling ball's "colour")
 };
 
 /**

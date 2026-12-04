@@ -11,7 +11,7 @@
  * @code{.json}
  * { "id": "Ball", "parent": "TestRelief", "position": [3, 4, 0], "primitive": "sphere",
  *   "rollingBall": { "radius": 0.25, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true,
- *                    "staticFriction": 0, "kineticFriction": 0 } }
+ *                    "staticFriction": 0, "kineticFriction": 0, "mass": 1, "colour": [1, 1, 1] } }
  * @endcode
  * A friction area: see FrictionArea.h.
  */
@@ -37,6 +37,8 @@ struct SceneFileRollingBallBlock
 	bool m_IsLoggingEnabled{ true };								///< "log": writes the trajectory to a CSV file (see RollingBallSimulation.h)
 	double m_StaticFrictionCoefficient{ 0.0 };						///< "staticFriction": mu_s outside every friction area (task 2.3, FrictionArea.h)
 	double m_KineticFrictionCoefficient{ 0.0 };						///< "kineticFriction": mu_k outside every friction area
+	double m_MassInKilograms{ 1.0 };								///< "mass": kg, only used when balls collide (task 2.5, eqs. 9.25 - 9.28)
+	std::array<float, 3> m_Colour{ 1.0f, 1.0f, 1.0f };				///< "colour": the sphere's colour (RGB, 0 to 1), to tell balls apart
 };
 
 /**
@@ -72,7 +74,9 @@ struct glz::meta<Hephaestian::BallSimulation::SceneFileRollingBallBlock>
 		"integration", &T::m_IntegrationName,
 		"log", &T::m_IsLoggingEnabled,
 		"staticFriction", &T::m_StaticFrictionCoefficient,
-		"kineticFriction", &T::m_KineticFrictionCoefficient);
+		"kineticFriction", &T::m_KineticFrictionCoefficient,
+		"mass", &T::m_MassInKilograms,
+		"colour", &T::m_Colour);
 };
 
 template <>

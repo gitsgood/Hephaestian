@@ -33,6 +33,7 @@ void buildRenderInstancesFromModelRenderers(const entt::registry& Registry, cons
 				WorldTransform.m_WorldTransformMatrix * CurrentSubmesh.m_LocalTransformRelativeToModelRoot
 			});
 			NewInstance.m_Flags = ModelRenderer.m_RenderFlags;
+			NewInstance.m_Tint = ModelRenderer.m_Tint;
 		}
 	});
 }

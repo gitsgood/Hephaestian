@@ -8,6 +8,11 @@
  * frame, e.g. while loading, can't make it fall further and further behind). The same start then always gives the same
  * trajectory, on any computer, at any FPS. Every ball steps together, in lockstep (ball-ball collisions, task 2.5, need that).
  *
+ * ONE FIXED STEP, FOR ALL BALLS
+ *  1. Every ball takes its own step (RollingBallPhysics.h: notes 9.6, friction, obstacles), and where it started is kept.
+ *  2. Every pair of balls on the same terrain is tested and collided (collideBalls below, task 2.5).
+ *  3. Every ball's log row is written.
+ *
  * WHERE THE BALL IS
  * The ball entity is a child of its terrain entity (see RollingBallSceneBlock.h), so the simulation's position (terrain's
  * local frame, z up) is written straight into the ball's TransformComponent: the terrain's own transform (the -90 degree
@@ -18,7 +23,7 @@
  *     step, time, x, y, z, vx, vy, vz, speed, ax, ay, az, triangle, staticFriction, kineticFriction, event
  * in the terrain's local frame (metres, seconds). staticFriction and kineticFriction are the coefficients of the step's
  * triangle (task 2.3). "event" is "newTriangle" (eqs. 9.29 and 9.18 were applied), "hitObstacle:<name>" (the ball bounced
- * off that obstacle, task 2.4), "atRest" (static friction started holding the ball still) or "stoppedAtEdge"; several in one
+ * off that obstacle, task 2.4), "hitBall:<name>" (it collided with that ball, task 2.5), "atRest" (static friction started holding the ball still) or "stoppedAtEdge"; several in one
  * step are separated by ';'.
  *
  * FRICTION AREAS (task 2.3) AND OBSTACLES (task 2.4)
@@ -41,6 +46,7 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
+#include "Hephaestian/BallSimulation/BallCollision.h"
 #include "Hephaestian/BallSimulation/RollingBallPhysics.h"
 #include "Hephaestian/ECS/Components.h"
 
@@ -62,6 +68,8 @@ struct RollingBallComponent
 	PositionIntegration m_Integration{ PositionIntegration::NotesEuler };	///< Step 5's formula
 	bool m_IsLoggingEnabled{ true };								///< Write the trajectory CSV
 	FrictionCoefficients m_BaseFriction;							///< mu_s, mu_k outside every friction area (task 2.3)
+	double m_MassInKilograms{ 1.0 };								///< m: only matters when balls collide (eqs. 9.25, 9.26, task 2.5)
+	glm::vec3 m_Colour{ 1.0f };										///< The sphere's tint (task 2.5, to tell balls apart)
 
 	// While simulating
 	RollingBallState m_State;										///< p, v, a, triangle
@@ -105,12 +113,32 @@ private:
 	 * @param Ball Its component (after the step).
 	 * @param Events What happened in the step.
 	 * @param HitObstacleName The obstacle's name if the ball bounced off one (task 2.4), otherwise empty.
+	 * @param HitBallName The other ball's name if they collided this step (task 2.5), otherwise empty.
 	 */
-	void writeLogRow(entt::entity BallEntity, const RollingBallComponent& Ball, const RollingBallStepEvents& Events, std::string_view HitObstacleName);
+	void writeLogRow(entt::entity BallEntity, const RollingBallComponent& Ball, const RollingBallStepEvents& Events, std::string_view HitObstacleName,
+		std::string_view HitBallName);
 
 	double m_AccumulatedTimeInSeconds{ 0.0 };	///< Real time not simulated yet (less than one step after each update)
 	std::unordered_map<entt::entity, std::unique_ptr<std::ofstream>> m_LogFilesByBall;	///< Open logs
 };
+
+/**
+ * @brief Collides two balls that have both just taken a step, if they touched during it (task 2.5, see BallCollision.h
+ * for the equations).
+ *
+ * Detection: eq. 9.22 on the straight paths from where they started the step to where they ended it. Response: both are
+ * moved back to where they were at the contact (eqs. 9.19, 9.20), get their new velocities (eqs. 9.25 - 9.28, along d
+ * between their centres there), and then finish the step from there with them, (1 - t) dt. Since a ball never flies
+ * (notes 9.9), each new velocity also loses any part along its own triangle's normal: when the balls are on differently
+ * tilted triangles d isn't quite in either plane, and that part (a small loss of energy) is dropped; on a shared plane
+ * nothing is lost.
+ * @param[in,out] FirstBall One ball (its state is the end of the step).
+ * @param FirstStartPosition Its centre at the start of the step (P0).
+ * @param[in,out] SecondBall The other.
+ * @param SecondStartPosition Its centre at the start of the step (Q0).
+ * @return True if they collided.
+ */
+bool collideBalls(RollingBallComponent& FirstBall, const glm::dvec3& FirstStartPosition, RollingBallComponent& SecondBall, const glm::dvec3& SecondStartPosition);
 
 /**
  * @brief An obstacle entity as the physics sees it (task 2.4): centre = its position, half sizes = half its "size", angle

@@ -1,0 +1,42 @@
+{
+   "assets": {
+      "pointClouds": {
+         "TestRelief": "BallSimulation/TestRelief.json"
+      }
+   },
+   "clearColour": [0.1, 0.1, 0.1],
+   "lightPosition": [-10, 30, 15],
+   "entities": [
+      {
+         "id": "Player",
+         "position": [0, 12, 20],
+         "rotationInDegrees": [-30, 0, 0],
+         "freeFlyController": { "movementSpeed": 6, "sprintMultiplier": 4, "mouseSensitivity": 0.0025 }
+      },
+      {
+         "id": "PlayerCamera",
+         "parent": "Player",
+         "camera": { "verticalFieldOfViewInDegrees": 60, "nearClippingPlane": 0.05, "farClippingPlane": 500 }
+      },
+      {
+         "id": "TestRelief",
+         "terrainMesh": { "pointCloud": "TestRelief", "triangulation": "regular", "cellSize": 2, "maximumFillDistance": 4 },
+         "rotationInDegrees": [-90, 0, 0]
+      },
+      {
+         "id": "RedBall",
+         "parent": "TestRelief",
+         "position": [-3, 0.1, 0],
+         "primitive": "sphere",
+         "rollingBall": { "radius": 0.25, "initialVelocity": [2, 0, 0], "integration": "notes", "log": true, "mass": 1, "colour": [0.85, 0.15, 0.15] }
+      },
+      {
+         "id": "BlueBall",
+         "parent": "TestRelief",
+         "position": [3, -0.1, 0],
+         "primitive": "sphere",
+         "rollingBall": { "radius": 0.25, "initialVelocity": [-2, 0, 0], "integration": "notes", "log": true, "mass": 2, "colour": [0.15, 0.35, 0.9] }
+      }
+   ],
+   "activeCamera": "PlayerCamera"
+}

@@ -489,6 +489,16 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 			NewBall.m_IsLoggingEnabled = BallDescription.m_IsLoggingEnabled;
 			NewBall.m_BaseFriction = readFrictionCoefficients(BallDescription.m_StaticFrictionCoefficient, BallDescription.m_KineticFrictionCoefficient,
 				SceneFilePath, SceneIdentifier);
+			if (BallDescription.m_MassInKilograms <= 0.0)
+			{
+				LOGW("Scene {}: entity '{}' has mass {} kg, a ball needs a positive mass: using 1 kg.", SceneFilePath.filename().string(), SceneIdentifier, BallDescription.m_MassInKilograms);
+			}
+			NewBall.m_MassInKilograms = BallDescription.m_MassInKilograms > 0.0 ? BallDescription.m_MassInKilograms : 1.0;
+			NewBall.m_Colour = convertArrayToVector(BallDescription.m_Colour);
+			if (auto* BallRenderer = m_Registry.try_get<Components::ModelRendererComponent>(NewEntity))
+			{
+				BallRenderer->m_Tint = glm::vec4(NewBall.m_Colour, 1.0f);
+			}
 			if (const std::optional<BallSimulation::PositionIntegration> ParsedIntegration = BallSimulation::parsePositionIntegrationName(BallDescription.m_IntegrationName))
 			{
 				NewBall.m_Integration = ParsedIntegration.value();
@@ -838,7 +848,8 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 			EntityDescription.m_RollingBall = BallSimulation::SceneFileRollingBallBlock{ RollingBall->m_RadiusInMetres,
 				{ RollingBall->m_InitialVelocity.x, RollingBall->m_InitialVelocity.y, RollingBall->m_InitialVelocity.z },
 				std::string(BallSimulation::getPositionIntegrationName(RollingBall->m_Integration)), RollingBall->m_IsLoggingEnabled,
-				RollingBall->m_BaseFriction.m_StaticCoefficient, RollingBall->m_BaseFriction.m_KineticCoefficient };
+				RollingBall->m_BaseFriction.m_StaticCoefficient, RollingBall->m_BaseFriction.m_KineticCoefficient, RollingBall->m_MassInKilograms,
+				convertVectorToArrayForSceneFile(RollingBall->m_Colour) };
 		}
 		if (const auto* FrictionArea = m_Registry.try_get<BallSimulation::FrictionAreaComponent>(CurrentEntity))
 		{
