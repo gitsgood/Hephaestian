@@ -43,7 +43,7 @@
          "parent": "TerrainRegular",
          "position": [100, 5, 0],
          "primitive": "sphere",
-         "rollingBall": { "radius": 4, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true, "mass": 2, "colour": [0.15, 0.35, 0.9], "trace": { "degree": 2, "stepsPerSample": 60 } }
+         "rollingBall": { "radius": 4, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true, "mass": 2, "colour": [0.1, 0.1, 0.1], "trace": { "degree": 2, "stepsPerSample": 60 } }
       }
    ],
    "activeCamera": "PlayerCamera"
