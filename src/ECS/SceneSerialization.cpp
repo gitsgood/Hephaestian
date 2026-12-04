@@ -499,6 +499,25 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 			{
 				BallRenderer->m_Tint = glm::vec4(NewBall.m_Colour, 1.0f);
 			}
+			if (BallDescription.m_Trace.has_value())
+			{
+				// Task 2.6: its B-spline trace (BallTrace.h)
+				const BallSimulation::SceneFileBallTraceBlock& TraceDescription = BallDescription.m_Trace.value();
+				BallSimulation::BallTrace NewTrace{};
+				NewTrace.m_Settings.m_Degree = std::max(TraceDescription.m_Degree, 1u);
+				NewTrace.m_Settings.m_StepsPerSample = std::max(TraceDescription.m_StepsPerSample, 1u);
+				if (TraceDescription.m_Degree == 0 || TraceDescription.m_StepsPerSample == 0)
+				{
+					LOGW("Scene {}: entity '{}' has a trace with degree or stepsPerSample 0, using 1 instead.", SceneFilePath.filename().string(), SceneIdentifier);
+				}
+				if (TraceDescription.m_Colour.has_value())
+				{
+					NewTrace.m_Settings.m_Colour = convertArrayToVector(TraceDescription.m_Colour.value());
+				}
+				NewTrace.m_BeadColour = NewTrace.m_Settings.m_Colour.value_or(BallSimulation::calculateComplementaryColour(NewBall.m_Colour));
+				NewBall.m_Trace = std::move(NewTrace);
+			}
+			m_RollingBallSimulation.setTraceBeadModelIdentifier(AssetLibraryToLoadFrom.getOrCreatePrimitiveModel(Assets::PrimitiveShape::Sphere));
 			if (const std::optional<BallSimulation::PositionIntegration> ParsedIntegration = BallSimulation::parsePositionIntegrationName(BallDescription.m_IntegrationName))
 			{
 				NewBall.m_Integration = ParsedIntegration.value();
@@ -850,6 +869,16 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 				std::string(BallSimulation::getPositionIntegrationName(RollingBall->m_Integration)), RollingBall->m_IsLoggingEnabled,
 				RollingBall->m_BaseFriction.m_StaticCoefficient, RollingBall->m_BaseFriction.m_KineticCoefficient, RollingBall->m_MassInKilograms,
 				convertVectorToArrayForSceneFile(RollingBall->m_Colour) };
+			if (RollingBall->m_Trace.has_value())
+			{
+				const BallSimulation::BallTraceSettings& TraceSettings = RollingBall->m_Trace->m_Settings;
+				BallSimulation::SceneFileBallTraceBlock TraceDescription{ TraceSettings.m_Degree, TraceSettings.m_StepsPerSample };
+				if (TraceSettings.m_Colour.has_value())
+				{
+					TraceDescription.m_Colour = convertVectorToArrayForSceneFile(TraceSettings.m_Colour.value());	// Only when set: the default is the complement
+				}
+				EntityDescription.m_RollingBall->m_Trace = TraceDescription;
+			}
 		}
 		if (const auto* FrictionArea = m_Registry.try_get<BallSimulation::FrictionAreaComponent>(CurrentEntity))
 		{

@@ -28,14 +28,14 @@
          "parent": "TestRelief",
          "position": [-3, 0.1, 0],
          "primitive": "sphere",
-         "rollingBall": { "radius": 0.25, "initialVelocity": [2, 0, 0], "integration": "notes", "log": true, "mass": 1, "colour": [0.85, 0.15, 0.15] }
+         "rollingBall": { "radius": 0.25, "initialVelocity": [2, 0, 0], "integration": "notes", "log": true, "mass": 1, "colour": [0.85, 0.15, 0.15], "trace": { "degree": 2, "stepsPerSample": 12 } }
       },
       {
          "id": "BlueBall",
          "parent": "TestRelief",
          "position": [3, -0.1, 0],
          "primitive": "sphere",
-         "rollingBall": { "radius": 0.25, "initialVelocity": [-2, 0, 0], "integration": "notes", "log": true, "mass": 2, "colour": [0.15, 0.35, 0.9] }
+         "rollingBall": { "radius": 0.25, "initialVelocity": [-2, 0, 0], "integration": "notes", "log": true, "mass": 2, "colour": [0.15, 0.35, 0.9], "trace": { "degree": 2, "stepsPerSample": 12 } }
       }
    ],
    "activeCamera": "PlayerCamera"

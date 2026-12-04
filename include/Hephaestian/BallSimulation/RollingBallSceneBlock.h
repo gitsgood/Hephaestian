@@ -11,7 +11,8 @@
  * @code{.json}
  * { "id": "Ball", "parent": "TestRelief", "position": [3, 4, 0], "primitive": "sphere",
  *   "rollingBall": { "radius": 0.25, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true,
- *                    "staticFriction": 0, "kineticFriction": 0, "mass": 1, "colour": [1, 1, 1] } }
+ *                    "staticFriction": 0, "kineticFriction": 0, "mass": 1, "colour": [1, 1, 1],
+ *                    "trace": { "degree": 2, "stepsPerSample": 12 } } }
  * @endcode
  * A friction area: see FrictionArea.h.
  */
@@ -19,12 +20,25 @@
 #define HEPHAESTIAN_BALLSIMULATION_ROLLINGBALLSCENEBLOCK_H
 
 #include <array>
+#include <cstdint>
+#include <optional>
 #include <string>
 
 #include "glaze/glaze.hpp"
 
 namespace Hephaestian::BallSimulation
 {
+
+/**
+ * @brief "trace" inside "rollingBall": the ball's trace as a B-spline curve (task 2.6, see BallTrace.h). Leaving the block
+ * out means no trace.
+ */
+struct SceneFileBallTraceBlock
+{
+	std::uint32_t m_Degree{ 2 };									///< "degree": d of the B-spline
+	std::uint32_t m_StepsPerSample{ 12 };							///< "stepsPerSample": a control point every this many fixed steps (12 = 0.1 s)
+	std::optional<std::array<float, 3>> m_Colour;					///< "colour": the beads' colour (RGB, 0 to 1); the ball's complementary colour if left out
+};
 
 /**
  * @brief "rollingBall": makes the entity a ball rolling on its parent terrain (see RollingBallPhysics.h).
@@ -39,6 +53,7 @@ struct SceneFileRollingBallBlock
 	double m_KineticFrictionCoefficient{ 0.0 };						///< "kineticFriction": mu_k outside every friction area
 	double m_MassInKilograms{ 1.0 };								///< "mass": kg, only used when balls collide (task 2.5, eqs. 9.25 - 9.28)
 	std::array<float, 3> m_Colour{ 1.0f, 1.0f, 1.0f };				///< "colour": the sphere's colour (RGB, 0 to 1), to tell balls apart
+	std::optional<SceneFileBallTraceBlock> m_Trace;					///< "trace": its B-spline trace (task 2.6)
 };
 
 /**
@@ -65,6 +80,16 @@ struct SceneFileStaticObstacleBlock
 
 /// @cond GLAZE_META
 template <>
+struct glz::meta<Hephaestian::BallSimulation::SceneFileBallTraceBlock>
+{
+	using T = Hephaestian::BallSimulation::SceneFileBallTraceBlock;
+	static constexpr auto value = glz::object(
+		"degree", &T::m_Degree,
+		"stepsPerSample", &T::m_StepsPerSample,
+		"colour", &T::m_Colour);
+};
+
+template <>
 struct glz::meta<Hephaestian::BallSimulation::SceneFileRollingBallBlock>
 {
 	using T = Hephaestian::BallSimulation::SceneFileRollingBallBlock;
@@ -76,7 +101,8 @@ struct glz::meta<Hephaestian::BallSimulation::SceneFileRollingBallBlock>
 		"staticFriction", &T::m_StaticFrictionCoefficient,
 		"kineticFriction", &T::m_KineticFrictionCoefficient,
 		"mass", &T::m_MassInKilograms,
-		"colour", &T::m_Colour);
+		"colour", &T::m_Colour,
+		"trace", &T::m_Trace);
 };
 
 template <>

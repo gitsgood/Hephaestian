@@ -198,6 +198,7 @@ void Scene::renderToRenderer(Vulkanised::VulkanRenderer& Renderer)
 
 	Systems::buildRenderInstancesFromModelRenderers(m_Registry, Renderer, m_RenderInstancesForCurrentFrame);
 	Systems::appendRenderInstancesFromSpriteRenderers(m_Registry, m_RenderInstancesForCurrentFrame);
+	m_RollingBallSimulation.appendTraceRenderInstances(m_Registry, Renderer, m_RenderInstancesForCurrentFrame);	// Task 2.6: the balls' traces
 	Renderer.SubmitFrame(m_RenderInstancesForCurrentFrame);
 }
 

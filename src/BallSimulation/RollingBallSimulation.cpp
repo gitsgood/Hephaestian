@@ -11,7 +11,10 @@
 #include <format>
 #include <system_error>
 
+#include <glm/gtc/matrix_transform.hpp>
+
 #include <Vulkanised/Logger.h>
+#include <Vulkanised/VulkanRenderer.h>
 #include <Vulkanised/utils/FileUtils.h>
 
 #include "Hephaestian/ECS/Components.h"
@@ -207,6 +210,18 @@ void RollingBallSimulation::update(entt::registry& Registry, double FrameTimeInS
 			const std::string& BallName = Registry.get<Components::NameComponent>(Stepped.m_Entity).m_EntityName;
 			const double ElapsedTimeInSeconds = static_cast<double>(Ball.m_StepCount) * c_FixedTimeStepInSeconds;
 			writeLogRow(Stepped.m_Entity, Ball, Stepped.m_Events, Stepped.m_HitObstacleName, Stepped.m_HitBallName);
+
+			// Task 2.6: a control point every "stepsPerSample" steps while it moves, and one where it comes to rest or stops
+			if (Stepped.m_Ball->m_Trace.has_value())
+			{
+				BallTrace& Trace = Stepped.m_Ball->m_Trace.value();
+				const bool HasJustStopped = Stepped.m_Events.m_HasComeToRest || Stepped.m_Events.m_HasStoppedAtTerrainEdge;
+				const bool IsSampleDue = !Ball.m_State.m_IsAtRest && Ball.m_StepCount % Trace.m_Settings.m_StepsPerSample == 0;
+				if (HasJustStopped || IsSampleDue)
+				{
+					addTraceSample(Trace, Ball.m_State.m_CentrePosition);
+				}
+			}
 			if (!Stepped.m_HitObstacleName.empty())
 			{
 				LOG("Rolling ball '{}' hit obstacle '{}' after {:.3f} s at ({:.3f}, {:.3f}), bouncing off at {:.3f} m/s.", BallName, Stepped.m_HitObstacleName,
@@ -264,6 +279,13 @@ void RollingBallSimulation::placeBall(entt::registry& Registry, entt::entity Bal
 	Ball.m_State = StartState.value();
 	Ball.m_HasBeenPlaced = true;
 	Ball.m_StepCount = 0;
+	if (Ball.m_Trace.has_value())
+	{
+		// Task 2.6: the start is the first control point
+		Ball.m_Trace->m_ControlPoints.clear();
+		Ball.m_Trace->m_BeadPositions.clear();
+		addTraceSample(Ball.m_Trace.value(), Ball.m_State.m_CentrePosition);
+	}
 
 	// The sphere primitive has radius 0.5: scale 2r draws it at radius r
 	if (auto* BallTransform = Registry.try_get<Components::TransformComponent>(BallEntity))
@@ -301,6 +323,52 @@ void RollingBallSimulation::placeBall(entt::registry& Registry, entt::entity Bal
 	m_LogFilesByBall[BallEntity] = std::move(LogFile);
 	LOG("Rolling ball '{}' logs its trajectory to {}", BallName, LogFilePath.string());
 	writeLogRow(BallEntity, Ball, {}, {}, {});	// Step 0: the start
+}
+
+void addTraceSample(BallTrace& Trace, const glm::dvec3& CentrePosition)
+{
+	Trace.m_ControlPoints.push_back(CentrePosition);
+	// The whole curve again: adding a control point moves the clamped end, which changes the last d intervals (local
+	// support), and a few thousand de Boor evaluations ten times a second cost next to nothing
+	Trace.m_BeadPositions = sampleBSplineCurve(Trace.m_ControlPoints, Trace.m_Settings.m_Degree, c_TraceBeadsPerKnotInterval);
+}
+
+void RollingBallSimulation::appendTraceRenderInstances(const entt::registry& Registry, const Vulkanised::VulkanRenderer& Renderer,
+	std::vector<Vulkanised::RenderInstance>& RenderInstancesToAppendTo) const
+{
+	if (!m_TraceBeadModelIdentifier.has_value())
+	{
+		return;
+	}
+	const Vulkanised::ModelAsset& BeadModel = Renderer.getModelAsset(m_TraceBeadModelIdentifier.value());
+	if (BeadModel.m_Submeshes.empty())
+	{
+		return;
+	}
+	const Vulkanised::ModelSubmesh& BeadMesh = BeadModel.m_Submeshes.front();
+
+	for (const auto [BallEntity, Ball] : Registry.view<const RollingBallComponent>().each())
+	{
+		const auto* BallParent = Registry.try_get<Components::ParentEntityComponent>(BallEntity);
+		const auto* TerrainWorldTransform = BallParent != nullptr ? Registry.try_get<Components::WorldTransformComponent>(BallParent->m_ParentEntity) : nullptr;
+		if (!Ball.m_Trace.has_value() || Ball.m_Trace->m_BeadPositions.empty() || TerrainWorldTransform == nullptr)
+		{
+			continue;
+		}
+
+		// Beads in the terrain's local frame, like the ball: terrain's world transform x bead position x bead size (the
+		// sphere primitive has radius 0.5, so scale 2 x bead radius)
+		const float BeadDiameter = static_cast<float>(2.0 * c_TraceBeadRadiusPerBallRadius * Ball.m_RadiusInMetres);
+		const glm::mat4 BeadScale = glm::scale(glm::mat4(1.0f), glm::vec3(BeadDiameter));
+		const glm::vec4 BeadTint(Ball.m_Trace->m_BeadColour, 1.0f);
+		for (const glm::vec3& BeadPosition : Ball.m_Trace->m_BeadPositions)
+		{
+			Vulkanised::RenderInstance& Bead = RenderInstancesToAppendTo.emplace_back(Vulkanised::RenderInstance{ BeadMesh.m_MeshIdentifier, BeadMesh.m_TextureIdentifier,
+				TerrainWorldTransform->m_WorldTransformMatrix * glm::translate(glm::mat4(1.0f), BeadPosition) * BeadScale });
+			Bead.m_Flags = Vulkanised::RenderInstanceFlags::c_Unlit;
+			Bead.m_Tint = BeadTint;
+		}
+	}
 }
 
 bool collideBalls(RollingBallComponent& FirstBall, const glm::dvec3& FirstStartPosition, RollingBallComponent& SecondBall, const glm::dvec3& SecondStartPosition)

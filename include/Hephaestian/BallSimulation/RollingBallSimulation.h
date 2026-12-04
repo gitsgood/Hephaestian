@@ -11,7 +11,7 @@
  * ONE FIXED STEP, FOR ALL BALLS
  *  1. Every ball takes its own step (RollingBallPhysics.h: notes 9.6, friction, obstacles), and where it started is kept.
  *  2. Every pair of balls on the same terrain is tested and collided (collideBalls below, task 2.5).
- *  3. Every ball's log row is written.
+ *  3. Every ball's log row is written, and its trace gets a sample if one is due (task 2.6, BallTrace.h).
  *
  * WHERE THE BALL IS
  * The ball entity is a child of its terrain entity (see RollingBallSceneBlock.h), so the simulation's position (terrain's
@@ -46,7 +46,15 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
+#include <optional>
+#include <vector>
+
+#include <Vulkanised/Mesh.h>
+
 #include "Hephaestian/BallSimulation/BallCollision.h"
+#include "Hephaestian/BallSimulation/BallTrace.h"
+
+namespace Vulkanised { class VulkanRenderer; }
 #include "Hephaestian/BallSimulation/RollingBallPhysics.h"
 #include "Hephaestian/ECS/Components.h"
 
@@ -70,6 +78,7 @@ struct RollingBallComponent
 	FrictionCoefficients m_BaseFriction;							///< mu_s, mu_k outside every friction area (task 2.3)
 	double m_MassInKilograms{ 1.0 };								///< m: only matters when balls collide (eqs. 9.25, 9.26, task 2.5)
 	glm::vec3 m_Colour{ 1.0f };										///< The sphere's tint (task 2.5, to tell balls apart)
+	std::optional<BallTrace> m_Trace;								///< Its B-spline trace (task 2.6), if the scene file asks for one
 
 	// While simulating
 	RollingBallState m_State;										///< p, v, a, triangle
@@ -97,6 +106,21 @@ public:
 	 */
 	void reset();
 
+	/**
+	 * @brief Which model the trace beads are drawn with (task 2.6): the sphere primitive (radius 0.5), set when a scene loads.
+	 * @param BeadModelIdentifier The renderer's model.
+	 */
+	void setTraceBeadModelIdentifier(std::uint32_t BeadModelIdentifier) noexcept { m_TraceBeadModelIdentifier = BeadModelIdentifier; }
+
+	/**
+	 * @brief Adds every ball's trace beads to this frame's render instances (task 2.6): unlit, in the trace's colour, placed
+	 * with the ball's terrain's world transform (the curve is in the terrain's local frame).
+	 * @param Registry The scene's entities.
+	 * @param Renderer For the bead model's mesh.
+	 * @param RenderInstancesToAppendTo This frame's instances.
+	 */
+	void appendTraceRenderInstances(const entt::registry& Registry, const Vulkanised::VulkanRenderer& Renderer, std::vector<Vulkanised::RenderInstance>& RenderInstancesToAppendTo) const;
+
 private:
 	/**
 	 * @brief Puts a ball on its terrain (first step), opens its log and writes step 0.
@@ -119,8 +143,16 @@ private:
 		std::string_view HitBallName);
 
 	double m_AccumulatedTimeInSeconds{ 0.0 };	///< Real time not simulated yet (less than one step after each update)
+	std::optional<std::uint32_t> m_TraceBeadModelIdentifier;	///< The sphere primitive, once a scene has loaded
 	std::unordered_map<entt::entity, std::unique_ptr<std::ofstream>> m_LogFilesByBall;	///< Open logs
 };
+
+/**
+ * @brief Adds the ball's current centre to its trace as a control point and recomputes the beads (task 2.6).
+ * @param[in,out] Trace The trace.
+ * @param CentrePosition The ball's centre (terrain's local frame).
+ */
+void addTraceSample(BallTrace& Trace, const glm::dvec3& CentrePosition);
 
 /**
  * @brief Collides two balls that have both just taken a step, if they touched during it (task 2.5, see BallCollision.h

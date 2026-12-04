@@ -34,7 +34,7 @@
          "parent": "TestRelief",
          "position": [-5, 5, 0],
          "primitive": "sphere",
-         "rollingBall": { "radius": 0.25, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true, "staticFriction": 0, "kineticFriction": 0 }
+         "rollingBall": { "radius": 0.25, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true, "staticFriction": 0, "kineticFriction": 0, "trace": { "degree": 2, "stepsPerSample": 12 } }
       },
       {
          "id": "RoughPatch",

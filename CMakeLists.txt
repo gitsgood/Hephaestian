@@ -95,6 +95,7 @@ set(SOURCES
     include/Hephaestian/BallSimulation/FrictionArea.h          src/BallSimulation/FrictionArea.cpp
     include/Hephaestian/BallSimulation/StaticObstacle.h        src/BallSimulation/StaticObstacle.cpp
     include/Hephaestian/BallSimulation/BallCollision.h         src/BallSimulation/BallCollision.cpp
+    include/Hephaestian/BallSimulation/BallTrace.h             src/BallSimulation/BallTrace.cpp
     include/Hephaestian/ECS/Systems/TransformHierarchySystem.h  src/ECS/Systems/TransformHierarchySystem.cpp
     include/Hephaestian/ECS/Systems/MovementSystems.h           src/ECS/Systems/MovementSystems.cpp
     include/Hephaestian/ECS/Systems/CameraSystem.h              src/ECS/Systems/CameraSystem.cpp
