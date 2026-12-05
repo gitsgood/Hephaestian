@@ -20,8 +20,9 @@
       },
       {
          "id": "Terrain",
+         "position": [-200, 0, -200],
          "pointCloud": "Terrain",
-         "visible": false,
+         "visible": true,
          "pointCloudColouring": "height",
          "rotationInDegrees": [-90, 0, 0]
       },
@@ -41,7 +42,7 @@
       {
          "id": "Ball",
          "parent": "TerrainRegular",
-         "position": [100, 5, 0],
+         "position": [100, 50, 0],
          "primitive": "sphere",
          "rollingBall": { "radius": 4, "initialVelocity": [0, 0, 0], "integration": "notes", "log": true, "mass": 2, "colour": [0.1, 0.1, 0.1], "trace": { "degree": 2, "stepsPerSample": 60 }, "cliffAngle": 40  }
       }
