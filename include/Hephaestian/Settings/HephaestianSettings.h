@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 
@@ -60,6 +61,11 @@ struct HephaestianSettings
 	{
 		return 1.0 / static_cast<double>(std::clamp(m_SimulationTickRateInHertz, c_MinimumSimulationTickRateInHertz, c_MaximumSimulationTickRateInHertz));
 	}
+
+	// - Input
+	/// The player's key bindings, only where they differ from the defaults: action name -> key name, like
+	/// { "sprint": "LeftControl" } (see getInputActionName and getKeyName). Removing an entry restores that action's default.
+	std::map<std::string, std::string> m_KeyBindingsByActionName;
 
 	// - Audio: mute, focus muting and HRTF are the player's alone
 	float m_AudioVolume{ 1.0f };					///< 0 to 1, everything (a scene's "audioVolume" overrides it while loaded)
@@ -132,6 +138,7 @@ struct glz::meta<Hephaestian::HephaestianSettings>
 		"audioHrtf", &T::m_AudioHrtfMode,
 		"cameraControlScheme", &T::m_CameraControlScheme,
 		"simulationTickRate", &T::m_SimulationTickRateInHertz,
+		"keyBindings", &T::m_KeyBindingsByActionName,
 		"startupScene", &T::m_StartupSceneRelativePath
 	);
 };

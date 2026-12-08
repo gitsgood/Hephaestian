@@ -174,12 +174,18 @@ auto main(int ArgumentCount, char** Arguments) -> int
 		LOGE("The startup scene couldn't be loaded: pick one in the settings window.");
 	}
 
-	UI::HephaestianSettingsWidget SettingsWidget(SettingsManager, GameScene, AssetLibrary, renderer);
-
-	LOGH("Controls: left click to capture the mouse, Escape to release it, WASD/QE to move, ZX to roll, Shift to sprint, F12 for a screenshot. Settings and scenes are in the ImGui window.");
-
 	// This machine's player: keys -> actions -> one command per tick (bindings live here, not on the entities)
 	PlayerInputCommandBuilder LocalPlayerInputCommandBuilder;
+	// Key bindings follow the settings: startup, the settings window, or the JSON edited while the game runs
+	const SettingsChangeSubscription KeyBindingsSubscription = SettingsManager.subscribeToSettingsChanges(
+		[&LocalPlayerInputCommandBuilder](const HephaestianSettings& NewSettings, const HephaestianSettings&)
+		{
+			LocalPlayerInputCommandBuilder.applyKeyBindingOverrides(NewSettings.m_KeyBindingsByActionName);	// Also runs once right now
+		});
+
+	UI::HephaestianSettingsWidget SettingsWidget(SettingsManager, GameScene, AssetLibrary, renderer, Input, LocalPlayerInputCommandBuilder);
+
+	LOGH("Controls: left click to capture the mouse, Escape to release it, F12 for a screenshot. Movement keys are under Key bindings in the settings window.");
 
 	double LastFrameTimeInSeconds{ glfwGetTime() };
 	double SimulationTimeAccumulatorInSeconds{ 0.0 };
@@ -261,7 +267,7 @@ auto main(int ArgumentCount, char** Arguments) -> int
 
 		// 3. SIMULATION: zero or more fixed ticks, each driven by one command; then PRESENTATION: per frame
 		// While an ImGui text field has the keyboard, typing doesn't fly the camera around
-		LocalPlayerInputCommandBuilder.collectFrameInput(Input, ImGuiInputOutput.WantCaptureKeyboard);
+		LocalPlayerInputCommandBuilder.collectFrameInput(Input, ImGuiInputOutput.WantCaptureKeyboard || SettingsWidget.isWaitingForKeyToBind());
 
 		// Enough ticks to catch up on the longest frame we allow, whatever the tick rate (6 at 60 Hz, 24 at 240 Hz). Only a
 		// frame longer than that (when ticks themselves are too slow) drops the backlog: protection against the spiral of death.

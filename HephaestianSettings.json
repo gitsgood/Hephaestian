@@ -22,5 +22,6 @@
    "audioHrtf": "auto",
    "cameraControlScheme": "worldCoordinates",
    "simulationTickRate": 60,
+   "keyBindings": {},
    "startupScene": "Scenes/Main.scene.json"
 }

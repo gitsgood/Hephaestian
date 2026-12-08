@@ -7,6 +7,8 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
+#include <string>
 
 #include "Hephaestian/Input/InputManager.h"
 #include "Hephaestian/Input/PlayerInputCommand.h"
@@ -59,6 +61,13 @@ public:
 	* @return Its GLFW_KEY_... code.
 	*/
 	[[nodiscard]] int getKeyForAction(InputAction Action) const noexcept;
+
+	/**
+	 * @brief Resets every action to its default key, then applies the player's changes on top. Unknown action or key
+	 * names are skipped (and logged), so a typo in the file costs one binding, not all of them.
+	 * @param KeyNamesByActionName HephaestianSettings::m_KeyBindingsByActionName.
+	 */
+	void applyKeyBindingOverrides(const std::map<std::string, std::string>& KeyNamesByActionName);
 
 private:
 	/**

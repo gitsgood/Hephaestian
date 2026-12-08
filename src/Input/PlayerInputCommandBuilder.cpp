@@ -4,6 +4,10 @@
  */
 #include "Hephaestian/Input/PlayerInputCommandBuilder.h"
 
+#include <Vulkanised/Logger.h>
+#include "Hephaestian/Input/KeyNames.h"
+
+
 namespace Hephaestian
 {
 
@@ -75,6 +79,29 @@ namespace Hephaestian
 	int PlayerInputCommandBuilder::getKeyForAction(InputAction Action) const noexcept
 	{
 		return Action != InputAction::Count ? m_GlfwKeyCodesByAction[static_cast<std::size_t>(Action)] : GLFW_KEY_UNKNOWN;
+	}
+
+	void PlayerInputCommandBuilder::applyKeyBindingOverrides(const std::map<std::string, std::string>& KeyNamesByActionName)
+	{
+		// From the defaults every time: a binding removed from the file must go back to its default
+		m_GlfwKeyCodesByAction = makeDefaultKeyBindings();
+
+		for (const auto& [ActionName, KeyName] : KeyNamesByActionName)
+		{
+			const std::optional<InputAction> Action = parseInputActionName(ActionName);
+			if (!Action.has_value())
+			{
+				LOGW("Settings: keyBindings has an unknown action '{}', skipped.", ActionName);
+				continue;
+			}
+			const std::optional<int> GlfwKeyCode = parseKeyName(KeyName);
+			if (!GlfwKeyCode.has_value())
+			{
+				LOGW("Settings: keyBindings gives '{}' an unknown key '{}', keeping its default.", ActionName, KeyName);
+				continue;
+			}
+			m_GlfwKeyCodesByAction[static_cast<std::size_t>(Action.value())] = GlfwKeyCode.value();
+		}
 	}
 
 }

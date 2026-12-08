@@ -7,6 +7,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <string_view>
 
 #include <glm/glm.hpp>
 
@@ -45,6 +47,67 @@ static_assert(c_InputActionCount <= 32, "InputAction is stored as bits of a std:
 [[nodiscard]] constexpr std::uint32_t getInputActionBit(InputAction Action) noexcept
 {
 	return std::uint32_t{ 1 } << static_cast<std::uint32_t>(Action);
+}
+
+/**
+ * @brief An action's name in HephaestianSettings.json ("keyBindings"). Never rename one: it would forget players' bindings.
+ * @param Action The action.
+ * @return Its name, like "moveForward" (empty for Count).
+ */
+[[nodiscard]] constexpr std::string_view getInputActionName(InputAction Action) noexcept
+{
+	switch (Action)
+	{
+	case InputAction::MoveForward:			return "moveForward";
+	case InputAction::MoveBackward:			return "moveBackward";
+	case InputAction::MoveLeft:				return "moveLeft";
+	case InputAction::MoveRight:			return "moveRight";
+	case InputAction::MoveUp:				return "moveUp";
+	case InputAction::MoveDown:				return "moveDown";
+	case InputAction::RollCounterClockwise:	return "rollCounterClockwise";
+	case InputAction::RollClockwise:		return "rollClockwise";
+	case InputAction::Sprint:				return "sprint";
+	default:								return {};
+	}
+}
+
+/**
+ * @brief An action as the settings window shows it.
+ * @param Action The action.
+ * @return Its label, like "Move forward" (empty for Count).
+ */
+[[nodiscard]] constexpr std::string_view getInputActionDisplayName(InputAction Action) noexcept
+{
+	switch (Action)
+	{
+	case InputAction::MoveForward:			return "Move forward";
+	case InputAction::MoveBackward:			return "Move backward";
+	case InputAction::MoveLeft:				return "Move left";
+	case InputAction::MoveRight:			return "Move right";
+	case InputAction::MoveUp:				return "Move up";
+	case InputAction::MoveDown:				return "Move down";
+	case InputAction::RollCounterClockwise:	return "Roll counter-clockwise";
+	case InputAction::RollClockwise:		return "Roll clockwise";
+	case InputAction::Sprint:				return "Sprint";
+	default:								return {};
+	}
+}
+
+/**
+ * @brief Reads an action's settings name (the reverse of getInputActionName).
+ * @param ActionName Like "moveForward".
+ * @return The action, or std::nullopt for an unknown name.
+ */
+[[nodiscard]] constexpr std::optional<InputAction> parseInputActionName(std::string_view ActionName) noexcept
+{
+	for (std::size_t ActionIndex = 0; ActionIndex < c_InputActionCount; ++ActionIndex)
+	{
+		if (getInputActionName(static_cast<InputAction>(ActionIndex)) == ActionName)
+		{
+			return static_cast<InputAction>(ActionIndex);
+		}
+	}
+	return std::nullopt;
 }
 
 /**

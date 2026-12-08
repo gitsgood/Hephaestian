@@ -16,6 +16,7 @@
 
 #include "Hephaestian/Core/AssetPaths.h"
 #include "Hephaestian/ECS/Systems/MovementSystems.h"
+#include "Hephaestian/Input/KeyNames.h"
 
 namespace Hephaestian::UI
 {
@@ -24,6 +25,9 @@ namespace
 {
 	constexpr const char* c_SceneOverrideLabelSuffix{ " (scene is overriding this, changes will apply to the scene)." };	///< Added to a control's label while the scene overrides it
 	constexpr float c_ControlWidthInPixels{ 260.0f };	///< Colour pickers and position drags
+
+	constexpr float c_KeyBindingButtonOffsetInPixels{ 180.0f };	///< Where the key buttons start, so they line up
+	constexpr float c_KeyBindingButtonWidthInPixels{ 200.0f };	///< Wide enough for "Press a key (Esc cancels)"
 
 	/**
 	 * @brief What a scene's load button says.
@@ -54,11 +58,13 @@ namespace
 }
 
 HephaestianSettingsWidget::HephaestianSettingsWidget(HephaestianSettingsManager& SettingsManagerToEdit, Scene& SceneToManage, Assets::AssetLibrary& AssetLibraryForSceneLoading,
-	Vulkanised::VulkanRenderer& RendererToInspect)
+	Vulkanised::VulkanRenderer& RendererToInspect, const InputManager& InputToListenTo, const PlayerInputCommandBuilder& LocalPlayerInputCommandBuilder)
 	: m_SettingsManager(SettingsManagerToEdit)
 	, m_Scene(SceneToManage)
 	, m_AssetLibrary(AssetLibraryForSceneLoading)
 	, m_Renderer(RendererToInspect)
+	, m_Input(InputToListenTo)
+	, m_LocalPlayerInputCommandBuilder(LocalPlayerInputCommandBuilder)
 {
 	// Every .json in assets/Scenes gets a load button. Looked up once, at startup. Debug builds list the repository's
 	// folder (Core/AssetPaths.h), so clicking a scene reloads exactly the file being edited.
@@ -85,6 +91,7 @@ void HephaestianSettingsWidget::drawSettingsWindow()
 		drawSceneSection();
 		drawEnvironmentSection();
 		drawCameraSection();
+		drawKeyBindingsSection();
 		drawSimulationSection();
 		drawAudioSection();
 		drawRendererStatisticsSection();
@@ -369,6 +376,101 @@ void HephaestianSettingsWidget::drawRendererStatisticsSection()
 		MemoryStatistics.m_ReservedBytes / c_BytesPerMegabyte, MemoryStatistics.m_DeviceLocalBudgetBytes / c_BytesPerMegabyte);
 	ImGui::Text("Allocations: %u resources in %u memory blocks", MemoryStatistics.m_AllocationCount, MemoryStatistics.m_DeviceMemoryBlockCount);
 	ImGui::Text("Textures: %u loaded", m_Renderer.getLiveTextureCount());
+}
+
+void HephaestianSettingsWidget::drawKeyBindingsSection()
+{
+	if (!ImGui::CollapsingHeader("Key bindings"))
+	{
+		m_ActionWaitingForKey.reset();	// Collapsing the section cancels a rebind in progress
+		return;
+	}
+
+	// 1. WAITING FOR A KEY: the first nameable key pressed this frame becomes the binding. Escape cancels; F12 stays the
+	//    screenshot key (main.cpp), so it can't be taken.
+	if (m_ActionWaitingForKey.has_value())
+	{
+		if (m_Input.wasKeyPressedThisFrame(GLFW_KEY_ESCAPE))
+		{
+			m_ActionWaitingForKey.reset();
+		}
+		else
+		{
+			for (int GlfwKeyCode = 0; GlfwKeyCode <= GLFW_KEY_LAST; ++GlfwKeyCode)
+			{
+				if (GlfwKeyCode == GLFW_KEY_F12 || !m_Input.wasKeyPressedThisFrame(GlfwKeyCode))
+				{
+					continue;
+				}
+				const std::string KeyName = getKeyName(GlfwKeyCode);
+				if (KeyName.empty())
+				{
+					continue;	// A key with no name couldn't be saved: keep waiting for another
+				}
+
+				// Copied into the lambda: the settings manager may run it later (if it's busy notifying subscribers)
+				const std::string ActionName{ getInputActionName(m_ActionWaitingForKey.value()) };
+				m_SettingsManager.modifySettings([ActionName, KeyName](HephaestianSettings& Settings) { Settings.m_KeyBindingsByActionName[ActionName] = KeyName; });
+				m_ActionWaitingForKey.reset();
+				break;
+			}
+		}
+	}
+
+	// 2. ONE ROW PER ACTION: its name, its key (click to change), a warning if another action has the same key, and a
+	//    reset when the player changed it
+	const HephaestianSettings& CurrentSettings = m_SettingsManager.getCurrentSettings();
+	for (std::size_t ActionIndex = 0; ActionIndex < c_InputActionCount; ++ActionIndex)
+	{
+		const InputAction Action = static_cast<InputAction>(ActionIndex);
+		const std::string ActionName{ getInputActionName(Action) };
+		const int BoundGlfwKeyCode = m_LocalPlayerInputCommandBuilder.getKeyForAction(Action);
+
+		ImGui::PushID(static_cast<int>(ActionIndex));	// Every row has buttons with the same labels: ImGui needs them told apart
+
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextUnformatted(getInputActionDisplayName(Action).data());
+		ImGui::SameLine(c_KeyBindingButtonOffsetInPixels);
+
+		const bool IsWaitingForThisAction = m_ActionWaitingForKey == Action;
+		const std::string KeyButtonLabel = IsWaitingForThisAction ? std::string("Press a key (Esc cancels)") : getKeyName(BoundGlfwKeyCode);
+		if (ImGui::Button(KeyButtonLabel.c_str(), ImVec2(c_KeyBindingButtonWidthInPixels, 0.0f)))
+		{
+			m_ActionWaitingForKey = Action;
+		}
+
+		// The same key on two actions makes both trigger together: allowed, but worth pointing out
+		for (std::size_t OtherActionIndex = 0; OtherActionIndex < c_InputActionCount; ++OtherActionIndex)
+		{
+			const InputAction OtherAction = static_cast<InputAction>(OtherActionIndex);
+			if (OtherAction != Action && m_LocalPlayerInputCommandBuilder.getKeyForAction(OtherAction) == BoundGlfwKeyCode)
+			{
+				ImGui::SameLine();
+				ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "(!)");
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("Also bound to %s", getInputActionDisplayName(OtherAction).data());
+				}
+				break;
+			}
+		}
+
+		if (CurrentSettings.m_KeyBindingsByActionName.contains(ActionName))
+		{
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Reset"))
+			{
+				m_SettingsManager.modifySettings([ActionName](HephaestianSettings& Settings) { Settings.m_KeyBindingsByActionName.erase(ActionName); });
+			}
+		}
+
+		ImGui::PopID();
+	}
+
+	if (!CurrentSettings.m_KeyBindingsByActionName.empty() && ImGui::Button("Reset all to defaults"))
+	{
+		m_SettingsManager.modifySettings([](HephaestianSettings& Settings) { Settings.m_KeyBindingsByActionName.clear(); });
+	}
 }
 
 }
