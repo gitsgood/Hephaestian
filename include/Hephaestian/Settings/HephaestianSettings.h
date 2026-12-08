@@ -19,6 +19,11 @@
 namespace Hephaestian
 {
 
+	/// The simulation tick rate's allowed range. Below 10 Hz the game feels sluggish; above 240 Hz each tick has very little
+	/// time to run in, and the spiral-of-death guard would kick in constantly.
+	constexpr int c_MinimumSimulationTickRateInHertz{ 10 };
+	constexpr int c_MaximumSimulationTickRateInHertz{ 240 };
+
 /**
  * @brief Engine-wide settings, read from HephaestianSettings.json next to the executable (in the repository in Debug builds).
  *
@@ -39,6 +44,21 @@ struct HephaestianSettings
 	/// How free-fly cameras turn: "worldCoordinates" or "relative" (see Systems::parseCameraControlSchemeName).
 	/// Text, so a typo can't break the whole file.
 	std::string m_CameraControlScheme{ "worldCoordinates" };
+
+	// - Simulation
+	/// Fixed simulation ticks per second (clamped to c_MinimumSimulationTickRateInHertz..c_MaximumSimulationTickRateInHertz).
+	/// Independent of the frame rate: rendering interpolates between ticks.
+	int m_SimulationTickRateInHertz{ 60 };
+
+	/**
+	 * @brief How long one simulation tick lasts, from m_SimulationTickRateInHertz kept in its allowed range, so a bad
+	 * value in the file can't divide by zero or freeze the game.
+	 * @return The tick duration in seconds.
+	 */
+	[[nodiscard]] double getSimulationTickDurationInSeconds() const noexcept
+	{
+		return 1.0 / static_cast<double>(std::clamp(m_SimulationTickRateInHertz, c_MinimumSimulationTickRateInHertz, c_MaximumSimulationTickRateInHertz));
+	}
 
 	// - Audio: mute, focus muting and HRTF are the player's alone
 	float m_AudioVolume{ 1.0f };					///< 0 to 1, everything (a scene's "audioVolume" overrides it while loaded)
@@ -110,6 +130,7 @@ struct glz::meta<Hephaestian::HephaestianSettings>
 		"muteAudioWhenUnfocused", &T::m_ShouldMuteAudioWhenUnfocused,
 		"audioHrtf", &T::m_AudioHrtfMode,
 		"cameraControlScheme", &T::m_CameraControlScheme,
+		"simulationTickRate", &T::m_SimulationTickRateInHertz,
 		"startupScene", &T::m_StartupSceneRelativePath
 	);
 };

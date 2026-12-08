@@ -50,7 +50,8 @@ struct SceneEnvironmentOverrides
  *
  * Per frame:
  * @code
- * Scene.updateSimulation(Input, DeltaTimeInSeconds);	// gameplay: input -> movement -> animation -> transform hierarchy
+ * Scene.runSimulationTick(Input, DeltaTimeInSeconds);	// gameplay: input -> movement -> animation -> transform hierarchy
+ * Scene.updatePresentation(FrameDurationInSeconds, InterpolationFactor);	// the things you see
  * Scene.updateAudio(Settings, IsWindowActive);		// sources follow their entities, listener, volume -> OpenAL
  * Scene.renderToRenderer(Renderer);					// camera + render packet -> Vulkanised
  * @endcode
@@ -182,12 +183,24 @@ public:
 
 	// - Per frame
 	/**
-	 * @brief Gameplay: free-fly controllers, constant rotations and sprite animations, then the transform hierarchy.
+	 * @brief The things that HAVE to be consistent across multiple framerates
 	 * @param Input This frame's keyboard and mouse state.
 	 * @param EngineSettings The engine settings (the camera control scheme, scene can override the engine settings).
 	 * @param DeltaTimeInSeconds Time since the last frame.
 	 */
-	void updateSimulation(const InputManager& Input, const HephaestianSettings& EngineSettings, float DeltaTimeInSeconds);
+	void runSimulationTick(const InputManager& Input, const HephaestianSettings& EngineSettings, float TickDurationInSeconds);
+	/**
+	 * @brief The things the player sees, but aren't vital to gameplay.
+	 * @param FrameDurationInSeconds The time difference between the tick and the frame, affects the ensuing interpolation.
+	 * @param InterpolationFactor How far we are between the last tick and the next one, 0 to 1
+	 * (accumulator / tick duration). 0 draws the previous tick, 1 the latest one.
+	 */
+	void updatePresentation(float FrameDurationInSeconds, float InterpolationFactor);
+	/**
+	 * @brief Makes every entity's previous transform equal to its current one, so nothing is drawn sliding from where it
+	 * was. Called before each tick, and after a scene is loaded. Call it after teleporting things too.
+	 */
+	void snapInterpolationToCurrentTransforms();
 	/**
 	 * @brief Audio, after updateSimulation (sources follow their entity's world transform).
 	 *
@@ -215,14 +228,31 @@ public:
 	 */
 	[[nodiscard]] const entt::registry& getRegistry() const noexcept { return m_Registry; }
 
+	/**
+	 * @brief Non mutable getter for CurrentSimulationTickNumber
+	 * @return m_CurrentSimulationTickNumber
+	 */
+	[[nodiscard]] const std::uint64_t getCurrentSimulationTickNumber() const noexcept { return m_CurrentSimulationTickNumber; }
+
+	/*
+	 * @brief Call once per frame, before the ticks
+	 */
+	void collectFrameInput(const InputManager& Input);
+
 private:
+	/// The separate simulation tick system fucks with mouse movement. This parameter serves to fix it.
+	glm::vec2 m_UnconsumedMouseMovementDeltaInPixels{ 0.0f };
+
 	entt::registry m_Registry;							///< Every entity and component
 	entt::entity m_ActiveCameraEntity{ entt::null };	///< See setActiveCameraEntity
 	bool m_HasWarnedAboutMissingActiveCamera{ false };	///< So a missing camera is warned about once
 	std::string m_LastWarnedHrtfModeName;				///< So a bad "audioHrtf" is warned about once, not every frame
 
 	/// Starts at 0 and is incremented before each hierarchy pass, so the first pass is frame 1 and never matches the components' default of 0
-	std::uint64_t m_CurrentSimulationFrameNumber{ 0 };
+	std::uint64_t m_CurrentSimulationTickNumber{ 0 };
+
+	/// Like m_CurrentSimulationTickNumber, but for the render transform pass, which runs once per frame instead of per tick
+	std::uint64_t m_CurrentPresentationFrameNumber{ 0 };
 
 	/// Reused every frame to avoid re-allocating the render packet
 	std::vector<Vulkanised::RenderInstance> m_RenderInstancesForCurrentFrame;

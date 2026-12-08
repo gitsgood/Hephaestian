@@ -11,7 +11,7 @@ namespace Hephaestian::Systems
 
 bool isEntityUsableAsCamera(const entt::registry& Registry, entt::entity CandidateCameraEntity)
 {
-	return Registry.valid(CandidateCameraEntity) && Registry.all_of<Components::CameraComponent, Components::WorldTransformComponent>(CandidateCameraEntity);
+	return Registry.valid(CandidateCameraEntity) && Registry.all_of<Components::CameraComponent, Components::RenderTransformComponent>(CandidateCameraEntity);
 }
 
 bool submitActiveCameraToRenderer(const entt::registry& Registry, entt::entity ActiveCameraEntity, Vulkanised::VulkanRenderer& Renderer)
@@ -22,7 +22,7 @@ bool submitActiveCameraToRenderer(const entt::registry& Registry, entt::entity A
 	}
 
 	const auto& Camera = Registry.get<Components::CameraComponent>(ActiveCameraEntity);
-	const glm::mat4& CameraWorldTransformMatrix = Registry.get<Components::WorldTransformComponent>(ActiveCameraEntity).m_WorldTransformMatrix;
+	const glm::mat4& CameraWorldTransformMatrix = Registry.get<Components::RenderTransformComponent>(ActiveCameraEntity).m_WorldTransformMatrix;
 
 	// The camera may be parented to something scaled (a scaled-up model, say). Scale must not leak into the view matrix,
 	// or the whole world would look squashed, so rebuild a pure rotation + translation matrix from the world transform.

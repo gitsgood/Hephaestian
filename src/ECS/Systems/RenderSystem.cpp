@@ -13,9 +13,9 @@ void buildRenderInstancesFromModelRenderers(const entt::registry& Registry, cons
 {
 	RenderInstancesToFill.clear();
 
-	auto EntitiesWithModels = Registry.view<Components::WorldTransformComponent, Components::ModelRendererComponent>();
+	auto EntitiesWithModels = Registry.view<Components::RenderTransformComponent, Components::ModelRendererComponent>();
 
-	EntitiesWithModels.each([&](const Components::WorldTransformComponent& WorldTransform, const Components::ModelRendererComponent& ModelRenderer)
+	EntitiesWithModels.each([&](const Components::RenderTransformComponent& WorldTransform, const Components::ModelRendererComponent& ModelRenderer)
 	{
 		if (!ModelRenderer.m_IsVisible || !Renderer.isModelIdentifierValid(ModelRenderer.m_ModelIdentifier))
 		{

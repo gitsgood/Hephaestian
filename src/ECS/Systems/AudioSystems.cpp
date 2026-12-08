@@ -17,7 +17,7 @@ namespace
 	 */
 	[[nodiscard]] glm::vec3 getWorldPosition(const entt::registry& Registry, entt::entity Entity)
 	{
-		const auto* WorldTransform = Registry.try_get<Components::WorldTransformComponent>(Entity);
+		const auto* WorldTransform = Registry.try_get<Components::RenderTransformComponent>(Entity);
 		return WorldTransform != nullptr ? glm::vec3(WorldTransform->m_WorldTransformMatrix[3]) : glm::vec3(0.0f);
 	}
 }
@@ -71,9 +71,9 @@ void updateAudioSources(entt::registry& Registry, Audio::AudioEngine& AudioEngin
 void updateAudioListener(const entt::registry& Registry, Audio::AudioEngine& AudioEngine, entt::entity ActiveCameraEntity)
 {
 	// An explicit listener wins; otherwise the camera's ears
-	const auto Listeners = Registry.view<Components::AudioListenerComponent, Components::WorldTransformComponent>();
+	const auto Listeners = Registry.view<Components::AudioListenerComponent, Components::RenderTransformComponent>();
 	entt::entity ListenerEntity = Listeners.begin() != Listeners.end() ? *Listeners.begin() : entt::entity{ entt::null };
-	if (ListenerEntity == entt::null && Registry.valid(ActiveCameraEntity) && Registry.all_of<Components::WorldTransformComponent>(ActiveCameraEntity))
+	if (ListenerEntity == entt::null && Registry.valid(ActiveCameraEntity) && Registry.all_of<Components::RenderTransformComponent>(ActiveCameraEntity))
 	{
 		ListenerEntity = ActiveCameraEntity;
 	}
@@ -84,7 +84,7 @@ void updateAudioListener(const entt::registry& Registry, Audio::AudioEngine& Aud
 	}
 
 	// Looks down its -Z, +Y up (scale doesn't matter, so the directions are normalised)
-	const glm::mat4& WorldTransformMatrix = Registry.get<Components::WorldTransformComponent>(ListenerEntity).m_WorldTransformMatrix;
+	const glm::mat4& WorldTransformMatrix = Registry.get<Components::RenderTransformComponent>(ListenerEntity).m_WorldTransformMatrix;
 	const glm::vec3 ForwardDirection = glm::normalize(-glm::vec3(WorldTransformMatrix[2]));
 	const glm::vec3 UpDirection = glm::normalize(glm::vec3(WorldTransformMatrix[1]));
 	AudioEngine.setListener(glm::vec3(WorldTransformMatrix[3]), ForwardDirection, UpDirection);

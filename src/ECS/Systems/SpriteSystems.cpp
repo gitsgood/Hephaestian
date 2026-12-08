@@ -48,8 +48,8 @@ void updateSpriteAnimations(entt::registry& Registry, float DeltaTimeInSeconds)
 
 void appendRenderInstancesFromSpriteRenderers(const entt::registry& Registry, std::vector<Vulkanised::RenderInstance>& RenderInstancesToFill)
 {
-	auto Sprites = Registry.view<Components::WorldTransformComponent, Components::SpriteRendererComponent>();
-	Sprites.each([&RenderInstancesToFill](const Components::WorldTransformComponent& WorldTransform, const Components::SpriteRendererComponent& Sprite)
+	auto Sprites = Registry.view<Components::RenderTransformComponent, Components::SpriteRendererComponent>();
+	Sprites.each([&RenderInstancesToFill](const Components::RenderTransformComponent& WorldTransform, const Components::SpriteRendererComponent& Sprite)
 	{
 		if (!Sprite.m_IsVisible || Sprite.m_SpriteSheet == nullptr)
 		{

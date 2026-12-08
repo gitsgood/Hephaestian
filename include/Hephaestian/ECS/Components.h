@@ -73,6 +73,32 @@ struct WorldTransformComponent
 };
 
 /**
+ * @brief The entity's TransformComponent as it was at the start of the current simulation tick.
+ *
+ * Written by Scene::runSimulationTick (and Scene::snapInterpolationToCurrentTransforms), read by
+ * Systems::updateRenderTransformsFromHierarchy to blend between the last two ticks.
+ */
+struct PreviousTransformComponent
+{
+	glm::vec3 m_LocalPosition{ 0.0f };						///< See TransformComponent
+	glm::quat m_LocalRotation{ 1.0f, 0.0f, 0.0f, 0.0f };	///< See TransformComponent
+	glm::vec3 m_LocalScale{ 1.0f };							///< See TransformComponent
+};
+
+/**
+ * @brief Where the entity is DRAWN (and heard) this frame: its world transform, interpolated between the last two ticks.
+ *
+ * Written by Systems::updateRenderTransformsFromHierarchy only. Presentation (camera, models, sprites, audio) reads this;
+ * gameplay reads WorldTransformComponent. The member names match WorldTransformComponent on purpose, so the hierarchy
+ * code can fill either one.
+ */
+struct RenderTransformComponent
+{
+	glm::mat4 m_WorldTransformMatrix{ 1.0f };		///< Model to world, interpolated
+	std::uint64_t m_FrameNumberOfLastUpdate{ 0 };	///< Same role as in WorldTransformComponent, counted per presentation frame
+};
+
+/**
  * @brief Makes this entity's TransformComponent relative to another entity.
  *
  * This is how a camera gets attached to anything: give the camera entity a ParentEntityComponent pointing at the thing

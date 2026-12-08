@@ -21,5 +21,6 @@
    "muteAudioWhenUnfocused": false,
    "audioHrtf": "auto",
    "cameraControlScheme": "worldCoordinates",
+   "simulationTickRate": 60,
    "startupScene": "Scenes/Main.scene.json"
 }

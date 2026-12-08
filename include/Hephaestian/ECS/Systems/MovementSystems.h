@@ -39,10 +39,11 @@ enum class CameraControlScheme
  * @brief Moves and rotates every entity with a FreeFlyMovementControllerComponent from keyboard and mouse input.
  * @param Registry The scene's entities.
  * @param Input This frame's keyboard and mouse state.
+ * @param MouseMovementDeltaInPixels The delta between the mouse movement by the user, and the one the simulation consumed.
  * @param ControlScheme How to turn (see CameraControlScheme).
  * @param DeltaTimeInSeconds Time since the last frame.
  */
-void updateFreeFlyMovementControllers(entt::registry& Registry, const InputManager& Input, CameraControlScheme ControlScheme, float DeltaTimeInSeconds);
+void updateFreeFlyMovementControllers(entt::registry& Registry, const InputManager& Input, glm::vec2 MouseMovementDeltaInPixels, CameraControlScheme ControlScheme, float DeltaTimeInSeconds);
 
 /**
  * @brief Spins every entity with a ConstantRotationComponent.

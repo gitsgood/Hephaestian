@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 #include <optional>
+#include <algorithm>
 
 // Third party
 // - EnTT is a ~3.5MB single header, so it REALLY wants to be precompiled

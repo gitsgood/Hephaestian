@@ -85,6 +85,7 @@ void HephaestianSettingsWidget::drawSettingsWindow()
 		drawSceneSection();
 		drawEnvironmentSection();
 		drawCameraSection();
+		drawSimulationSection();
 		drawAudioSection();
 		drawRendererStatisticsSection();
 		ImGui::PopItemWidth();
@@ -165,6 +166,27 @@ void HephaestianSettingsWidget::drawCameraSection()
 	}
 	ImGui::SetItemTooltip("World coordinates: the mouse turns around the world's vertical axis and stops short of straight up or down.\n"
 		"Relative: every turn is around the camera's own axes, with no limits, like a spaceship.");
+}
+
+void HephaestianSettingsWidget::drawSimulationSection()
+{
+	ImGui::SeparatorText("Simulation");
+	const HephaestianSettings& CurrentSettings = m_SettingsManager.getCurrentSettings();
+
+	// Shown clamped, so a bad value from the file appears as what's actually used
+	int EditedTickRateInHertz = std::clamp(CurrentSettings.m_SimulationTickRateInHertz, c_MinimumSimulationTickRateInHertz, c_MaximumSimulationTickRateInHertz);
+	if (ImGui::SliderInt("Tick rate", &EditedTickRateInHertz, c_MinimumSimulationTickRateInHertz, c_MaximumSimulationTickRateInHertz, "%d Hz", ImGuiSliderFlags_AlwaysClamp))
+	{
+		// Applied live while dragging, written to the file once released (see the end of drawSettingsWindow)
+		m_SettingsManager.setAutomaticallySaveRuntimeChanges(false);
+		m_SettingsManager.modifySettings([EditedTickRateInHertz](HephaestianSettings& Settings) { Settings.m_SimulationTickRateInHertz = EditedTickRateInHertz; });
+		m_SettingsManager.setAutomaticallySaveRuntimeChanges(true);
+		m_HasUnsavedContinuousEdit = true;
+	}
+	if (ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip("How many times per second the game logic runs. Rendering interpolates between ticks, so lower rates still look smooth, just a little delayed.");
+	}
 }
 
 void HephaestianSettingsWidget::drawEnvironmentSection()

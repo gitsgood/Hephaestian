@@ -26,7 +26,9 @@ entt::entity Scene::createEntity(std::string_view EntityName)
 	const entt::entity NewEntity = m_Registry.create();
 	m_Registry.emplace<Components::NameComponent>(NewEntity, std::string(EntityName));
 	m_Registry.emplace<Components::TransformComponent>(NewEntity);
+	m_Registry.emplace<Components::PreviousTransformComponent>(NewEntity);
 	m_Registry.emplace<Components::WorldTransformComponent>(NewEntity);
+	m_Registry.emplace<Components::RenderTransformComponent>(NewEntity);
 	return NewEntity;
 }
 
@@ -121,27 +123,13 @@ bool Scene::setActiveCameraEntity(entt::entity NewActiveCameraEntity)
 {
 	if (!Systems::isEntityUsableAsCamera(m_Registry, NewActiveCameraEntity))
 	{
-		LOGW("Entity {} cannot be the active camera: it needs a CameraComponent and a WorldTransformComponent.", entt::to_integral(NewActiveCameraEntity));
+		LOGW("Entity {} cannot be the active camera: it needs a CameraComponent and a RenderTransformComponent.", entt::to_integral(NewActiveCameraEntity));
 		return false;
 	}
 
 	m_ActiveCameraEntity = NewActiveCameraEntity;
 	m_HasWarnedAboutMissingActiveCamera = false;
 	return true;
-}
-
-void Scene::updateSimulation(const InputManager& Input, const HephaestianSettings& EngineSettings, float DeltaTimeInSeconds)
-{
-	// The scene's control scheme when it sets one, otherwise the engine's (by reference: no string copy every frame)
-	const std::string& ControlSchemeName = m_EnvironmentOverrides.m_CameraControlScheme.has_value() ? m_EnvironmentOverrides.m_CameraControlScheme.value() : EngineSettings.m_CameraControlScheme;
-	const Systems::CameraControlScheme ControlScheme = Systems::parseCameraControlSchemeName(ControlSchemeName).value_or(Systems::CameraControlScheme::WorldCoordinates);
-	// Order matters: everything that moves things goes first, then the hierarchy turns local transforms into world ones
-	Systems::updateFreeFlyMovementControllers(m_Registry, Input, ControlScheme, DeltaTimeInSeconds);
-	Systems::updateConstantRotations(m_Registry, DeltaTimeInSeconds);
-	Systems::updateSpriteAnimations(m_Registry, DeltaTimeInSeconds);
-
-	++m_CurrentSimulationFrameNumber;
-	Systems::updateWorldTransformsFromHierarchy(m_Registry, m_CurrentSimulationFrameNumber);
 }
 
 void Scene::setAudioEngine(Audio::AudioEngine& AudioEngineToUse)
@@ -154,12 +142,52 @@ void Scene::setAudioEngine(Audio::AudioEngine& AudioEngineToUse)
 	m_AudioEngine = &AudioEngineToUse;
 }
 
+void Scene::runSimulationTick(const InputManager& Input, const HephaestianSettings& EngineSettings, float TickDurationInSeconds)
+{
+	snapInterpolationToCurrentTransforms();
+
+	const glm::vec2 MouseMovementDeltaForThisTick = m_UnconsumedMouseMovementDeltaInPixels;
+	m_UnconsumedMouseMovementDeltaInPixels = { 0.0f, 0.0f };
+
+	// The scene's control scheme when it sets one, otherwise the engine's (by reference: no string copy every frame)
+	const std::string& ControlSchemeName = m_EnvironmentOverrides.m_CameraControlScheme.has_value() ? m_EnvironmentOverrides.m_CameraControlScheme.value() : EngineSettings.m_CameraControlScheme;
+	const Systems::CameraControlScheme ControlScheme = Systems::parseCameraControlSchemeName(ControlSchemeName).value_or(Systems::CameraControlScheme::WorldCoordinates);
+
+	// Order matters: everything that moves things goes first, then the hierarchy turns local transforms into world ones
+	Systems::updateFreeFlyMovementControllers(m_Registry, Input, MouseMovementDeltaForThisTick, ControlScheme, TickDurationInSeconds);
+	Systems::updateConstantRotations(m_Registry, TickDurationInSeconds);
+
+	++m_CurrentSimulationTickNumber;
+	Systems::updateWorldTransformsFromHierarchy(m_Registry, m_CurrentSimulationTickNumber);
+}
+
+void Scene::updatePresentation(float FrameDurationInSeconds, float InterpolationFactor)
+{
+	Systems::updateSpriteAnimations(m_Registry, FrameDurationInSeconds);
+
+	++m_CurrentPresentationFrameNumber;
+	Systems::updateRenderTransformsFromHierarchy(m_Registry, m_CurrentPresentationFrameNumber, InterpolationFactor);
+}
+
 void Scene::onAudioSourceDestroyed(entt::registry& Registry, entt::entity DestroyedEntity)
 {
 	if (m_AudioEngine != nullptr)
 	{
 		m_AudioEngine->stop(Registry.get<Components::AudioSourceComponent>(DestroyedEntity).m_Voice);
 	}
+}
+
+void Scene::snapInterpolationToCurrentTransforms()
+{
+	// Every entity with both components: read the current one, overwrite the previous one
+	auto EntitiesWithBothTransforms = m_Registry.view<const Components::TransformComponent, Components::PreviousTransformComponent>();
+
+	EntitiesWithBothTransforms.each([](const Components::TransformComponent& CurrentTransform, Components::PreviousTransformComponent& PreviousTransform)
+		{
+			PreviousTransform.m_LocalPosition = CurrentTransform.m_LocalPosition;
+			PreviousTransform.m_LocalRotation = CurrentTransform.m_LocalRotation;
+			PreviousTransform.m_LocalScale = CurrentTransform.m_LocalScale;
+		});
 }
 
 void Scene::updateAudio(const HephaestianSettings& EngineSettings, bool IsWindowActive)
@@ -198,6 +226,11 @@ void Scene::renderToRenderer(Vulkanised::VulkanRenderer& Renderer)
 	Systems::buildRenderInstancesFromModelRenderers(m_Registry, Renderer, m_RenderInstancesForCurrentFrame);
 	Systems::appendRenderInstancesFromSpriteRenderers(m_Registry, m_RenderInstancesForCurrentFrame);
 	Renderer.SubmitFrame(m_RenderInstancesForCurrentFrame);
+}
+
+void Scene::collectFrameInput(const InputManager& Input)
+{
+	m_UnconsumedMouseMovementDeltaInPixels += Input.getMouseMovementDeltaThisFrame();
 }
 
 }

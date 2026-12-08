@@ -173,9 +173,13 @@ auto main(int ArgumentCount, char** Arguments) -> int
 
 	UI::HephaestianSettingsWidget SettingsWidget(SettingsManager, GameScene, AssetLibrary, renderer);
 
-	LOGH("Controls: left click to capture the mouse, Escape to release it, WASD/QE to move, Shift to sprint, F12 for a screenshot. Settings and scenes are in the ImGui window.");
+	LOGH("Controls: left click to capture the mouse, Escape to release it, WASD/QE to move, ZX to roll, Shift to sprint, F12 for a screenshot. Settings and scenes are in the ImGui window.");
 
-	float LastFrameTimeInSeconds = static_cast<float>(glfwGetTime());
+	//float LastFrameTimeInSeconds = static_cast<float>(glfwGetTime());
+	double LastFrameTimeInSeconds{ glfwGetTime() };
+	double SimulationTimeAccumulatorInSeconds{ 0.0 };
+
+	constexpr int c_MaximumSimulationTicksPerFrame{ 5 };
 
 	// --- GAME LOOP ---
 	while (!glfwWindowShouldClose(window.load().get()))
@@ -184,9 +188,12 @@ auto main(int ArgumentCount, char** Arguments) -> int
 		glfwPollEvents();
 		SettingsManager.pollSettingsFileForExternalChanges();	// Picks up edits to HephaestianSettings.json (checks twice a second at most)
 
-		const float CurrentFrameTimeInSeconds = static_cast<float>(glfwGetTime());
+		const double CurrentFrameTimeInSeconds = glfwGetTime();
 		// Clamped so a breakpoint, a window drag or a resize doesn't teleport everything on the next frame
-		const float DeltaTimeInSeconds = glm::min(CurrentFrameTimeInSeconds - LastFrameTimeInSeconds, 0.1f);
+		const double FrameDurationInSeconds = std::min(CurrentFrameTimeInSeconds - LastFrameTimeInSeconds, (double)0.1f);
+		SimulationTimeAccumulatorInSeconds += FrameDurationInSeconds;
+		// Read every frame, so changing the tick rate in the settings (or the JSON) applies immediately
+		const double SimulationTickDurationInSeconds = SettingsManager.getCurrentSettings().getSimulationTickDurationInSeconds();
 		LastFrameTimeInSeconds = CurrentFrameTimeInSeconds;
 
 		// 1. UI (built first, so ImGui already knows this frame whether the mouse is over one of its windows)
@@ -245,8 +252,24 @@ auto main(int ArgumentCount, char** Arguments) -> int
 			}
 		}
 
-		// 3. ECS SYSTEMS (movement, spinning, transform hierarchy)
-		GameScene.updateSimulation(Input, SettingsManager.getCurrentSettings(), DeltaTimeInSeconds);
+		// 3. SIMULATION: zero or more fixed ticks; then PRESENTATION: per frame
+		GameScene.collectFrameInput(Input);
+
+		int SimulationTicksThisFrame{ 0 };
+		while (SimulationTimeAccumulatorInSeconds >= SimulationTickDurationInSeconds && SimulationTicksThisFrame < c_MaximumSimulationTicksPerFrame)
+		{
+			GameScene.runSimulationTick(Input, SettingsManager.getCurrentSettings(), static_cast<float>(SimulationTickDurationInSeconds));
+			SimulationTimeAccumulatorInSeconds -= SimulationTickDurationInSeconds;
+			++SimulationTicksThisFrame;
+		}
+		if (SimulationTicksThisFrame == c_MaximumSimulationTicksPerFrame)
+		{
+			SimulationTimeAccumulatorInSeconds = std::min(SimulationTimeAccumulatorInSeconds, SimulationTickDurationInSeconds);	// Too far behind: drop the backlog (slow motion beats freezing)
+		}
+
+		// What's left in the accumulator is how far we are towards the next tick: draw that far between the last two
+		const float InterpolationFactor = static_cast<float>(SimulationTimeAccumulatorInSeconds / SimulationTickDurationInSeconds);
+		GameScene.updatePresentation(static_cast<float>(FrameDurationInSeconds), InterpolationFactor);
 
 		// 3b. AUDIO: sources follow their entities, the listener its entity or the camera. "Active" = focused and not minimised.
 		GLFWwindow* const RawWindow = window.load().get();

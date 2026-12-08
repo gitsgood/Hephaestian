@@ -124,6 +124,7 @@ void Scene::clear()
 	m_LoadedSceneFilePath.clear();
 	m_SceneAssetTable = {};
 	m_EnvironmentOverrides = {};
+	m_UnconsumedMouseMovementDeltaInPixels = { 0.0f, 0.0f };
 }
 
 bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets::AssetLibrary& AssetLibraryToLoadFrom)
@@ -429,6 +430,9 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 			}
 		}
 	}
+
+	// Entities start where the file put them: nothing should be drawn sliding in from the origin
+	snapInterpolationToCurrentTransforms();
 
 	LOG("Loaded scene {}: {} entities, {} models, {} textures, {} sprite sheets, {} sounds", SceneFilePath.filename().string(), EntitiesBySceneIdentifier.size(),
 		ModelIdentifiersByAssetName.size(), TextureIdentifiersByAssetName.size(), SpriteSheetsByAssetName.size(), SoundsByAssetName.size());

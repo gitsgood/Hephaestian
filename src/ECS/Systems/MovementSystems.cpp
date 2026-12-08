@@ -92,7 +92,7 @@ std::string_view getCameraControlSchemeName(CameraControlScheme ControlScheme) n
 	}
 }
 
-void updateFreeFlyMovementControllers(entt::registry& Registry, const InputManager& Input, CameraControlScheme ControlScheme, float DeltaTimeInSeconds)
+void updateFreeFlyMovementControllers(entt::registry& Registry, const InputManager& Input, glm::vec2 MouseMovementDeltaInPixels, CameraControlScheme ControlScheme, float DeltaTimeInSeconds)
 {
 	auto EntitiesWithFreeFlyControllers = Registry.view<Components::TransformComponent, const Components::FreeFlyMovementControllerComponent>();
 
@@ -100,7 +100,7 @@ void updateFreeFlyMovementControllers(entt::registry& Registry, const InputManag
 	{
 		// 1. LOOK AROUND (mouse) AND ROLL (keys)
 		const bool IsAllowedToLookAround = !Controller.m_OnlyLookAroundWhileMouseCursorIsCaptured || Input.isMouseCursorCaptured();
-		const glm::vec2 MouseMovementDelta = Input.getMouseMovementDeltaThisFrame();
+		const glm::vec2 MouseMovementDelta = MouseMovementDeltaInPixels;
 		const bool HasMouseLookMoved = IsAllowedToLookAround && (MouseMovementDelta.x != 0.0f || MouseMovementDelta.y != 0.0f);
 
 		float RequestedRollDirection{ 0.0f };	// +1 counter-clockwise, -1 clockwise, 0 for neither (or both)

@@ -20,6 +20,15 @@ namespace Hephaestian::Systems
  */
 void updateWorldTransformsFromHierarchy(entt::registry& Registry, std::uint64_t CurrentFrameNumber);
 
+/**
+ * @brief Resolves every RenderTransformComponent: the same parent chain as updateWorldTransformsFromHierarchy, but each
+ * local transform is first blended between its PreviousTransformComponent and its TransformComponent.
+ * @param Registry The scene's entities.
+ * @param CurrentPresentationFrameNumber Must go up every call (same reason as CurrentFrameNumber above).
+ * @param InterpolationFactor 0 = the previous tick, 1 = the latest tick.
+ */
+void updateRenderTransformsFromHierarchy(entt::registry& Registry, std::uint64_t CurrentPresentationFrameNumber, float InterpolationFactor);
+
 }
 
 #endif // !HEPHAESTIAN_TRANSFORMHIERARCHYSYSTEM_H
