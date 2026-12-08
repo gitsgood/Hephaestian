@@ -230,7 +230,7 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileConstantRotationBlock>
 {
 	using T = Hephaestian::SceneFile::SceneFileConstantRotationBlock;
 	static constexpr auto value = glz::object(
-		"axis", &T::m_RotationAxis, 
+		"axis", &T::m_RotationAxis,
 		"degreesPerSecond", &T::m_RotationSpeedInDegreesPerSecond);
 };
 

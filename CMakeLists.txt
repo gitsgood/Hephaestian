@@ -78,6 +78,8 @@ set(SOURCES
     include/Hephaestian/Input/PlayerInputCommand.h
     include/Hephaestian/Input/PlayerInputCommandBuilder.h       src/Input/PlayerInputCommandBuilder.cpp
     include/Hephaestian/ECS/Components.h
+    include/Hephaestian/ECS/ComponentDescription.h              src/ECS/ComponentDescription.cpp
+    include/Hephaestian/ECS/EngineComponentDescriptions.h       src/ECS/EngineComponentDescriptions.cpp
     include/Hephaestian/ECS/Scene.h                             src/ECS/Scene.cpp
     include/Hephaestian/ECS/SceneFile.h                         src/ECS/SceneSerialization.cpp
     include/Hephaestian/Assets/AssetLibrary.h                   src/Assets/AssetLibrary.cpp
@@ -94,6 +96,7 @@ set(SOURCES
     include/Hephaestian/Assets/ModelImporter.h                  src/Assets/ModelImporter.cpp
     include/Hephaestian/Settings/HephaestianSettings.h          src/Settings/HephaestianSettings.cpp
     include/Hephaestian/Settings/HephaestianSettingsManager.h   src/Settings/HephaestianSettingsManager.cpp
+    include/Hephaestian/UI/EntityInspectorWidget.h              src/UI/EntityInspectorWidget.cpp
     include/Hephaestian/UI/HephaestianSettingsWidget.h          src/UI/HephaestianSettingsWidget.cpp
 )
 

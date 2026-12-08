@@ -14,8 +14,11 @@
 #include "Hephaestian/Core/AssetPaths.h"
 #include "Hephaestian/Input/InputManager.h"
 #include "Hephaestian/Input/PlayerInputCommandBuilder.h"
+#include "Hephaestian/ECS/ComponentDescription.h"
+#include "Hephaestian/ECS/EngineComponentDescriptions.h"
 #include "Hephaestian/ECS/Scene.h"
 #include "Hephaestian/Settings/HephaestianSettingsManager.h"
+#include "Hephaestian/UI/EntityInspectorWidget.h"
 #include "Hephaestian/UI/HephaestianSettingsWidget.h"
 
 #include <algorithm>
@@ -185,6 +188,11 @@ auto main(int ArgumentCount, char** Arguments) -> int
 
 	UI::HephaestianSettingsWidget SettingsWidget(SettingsManager, GameScene, AssetLibrary, renderer, Input, LocalPlayerInputCommandBuilder);
 
+	// What every component looks like as data (the inspector now, scene files, the network and scripts later)
+	ComponentDescriptionRegistry ComponentDescriptions;
+	registerEngineComponentDescriptions(ComponentDescriptions);
+	UI::EntityInspectorWidget EntityInspector(GameScene, ComponentDescriptions);
+
 	LOGH("Controls: left click to capture the mouse, Escape to release it, F12 for a screenshot. Movement keys are under Key bindings in the settings window.");
 
 	double LastFrameTimeInSeconds{ glfwGetTime() };
@@ -212,6 +220,7 @@ auto main(int ArgumentCount, char** Arguments) -> int
 		// 1. UI (built first, so ImGui already knows this frame whether the mouse is over one of its windows)
 		renderer.beginImGuiFrame();
 		SettingsWidget.drawSettingsWindow();
+		EntityInspector.drawInspectorWindow();
 
 		// 2. APPLICATION-LEVEL INPUT
 		ImGuiIO& ImGuiInputOutput = ImGui::GetIO();
