@@ -16,8 +16,6 @@
 
 #include <entt/entt.hpp>
 
-#define GLFW_INCLUDE_VULKAN
-#include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -149,30 +147,20 @@ struct CameraComponent
 };
 
 /**
- * @brief Fly around with WASD + QE + mouse look.
+ * @brief Fly around with the movement and roll actions plus mouse look.
  *
  * Put it on the camera entity for a free camera, or on a "player" entity with the camera parented to it for a camera
- * that follows that player around. Moved by Systems::updateFreeFlyMovementControllers.
+ * that follows that player around. Moved by Systems::updateFreeFlyMovementControllers from the local player's
+ * PlayerInputCommand (the keys are bound in PlayerInputCommandBuilder, not here).
  */
 struct FreeFlyMovementControllerComponent
 {
 	float m_MovementSpeedInUnitsPerSecond{ 3.0f };				///< Walking speed
-	float m_SprintMovementSpeedMultiplier{ 3.0f };				///< Speed times this while the sprint key is held
+	float m_SprintMovementSpeedMultiplier{ 3.0f };				///< Speed times this while InputAction::Sprint is held
 	float m_MouseLookSensitivityInRadiansPerPixel{ 0.0025f };	///< How far one pixel of mouse movement turns
 	float m_MaximumPitchAngleInRadians{ glm::radians(89.0f) };	///< Stops the camera flipping over when looking straight up or down
 	float m_RollSpeedInRadiansPerSecond{ glm::radians(90.0f) };	///< How fast we can tilt the view
-	bool m_OnlyLookAroundWhileMouseCursorIsCaptured{ true };	///< Mouse look only while the cursor is captured (right click in the demo)
-
-	// Key bindings (GLFW key codes), so different controllers can use different keys
-	int m_MoveForwardKey{ GLFW_KEY_W };				///< GLFW key code
-	int m_MoveBackwardKey{ GLFW_KEY_S };			///< GLFW key code
-	int m_MoveLeftKey{ GLFW_KEY_A };				///< GLFW key code
-	int m_MoveRightKey{ GLFW_KEY_D };				///< GLFW key code
-	int m_MoveUpKey{ GLFW_KEY_E };					///< GLFW key code (follows the control scheme)
-	int m_MoveDownKey{ GLFW_KEY_Q };				///< GLFW key code (follows the control scheme)
-	int m_RollCounterClockwiseKey{ GLFW_KEY_Z };	///< GLFW key code (tilts the view's top side to the left)
-	int m_RollClockwiseKey{ GLFW_KEY_X };			///< GLFW key code (tilts the view's top side to the right)
-	int m_SprintKey{ GLFW_KEY_LEFT_SHIFT };			///< GLFW key code
+	bool m_OnlyLookAroundWhileMouseCursorIsCaptured{ true };	///< Mouse look only while the cursor is captured (left click in the demo)
 };
 
 /**

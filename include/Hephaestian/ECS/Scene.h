@@ -19,7 +19,7 @@
 
 #include "Hephaestian/Audio/AudioEngine.h"
 #include "Hephaestian/ECS/SceneFile.h"
-#include "Hephaestian/Input/InputManager.h"
+#include "Hephaestian/Input/PlayerInputCommand.h"
 
 /**
  * @brief The Hephaestian engine.
@@ -50,10 +50,11 @@ struct SceneEnvironmentOverrides
  *
  * Per frame (the simulation runs in fixed ticks, zero or more per frame; everything else once per frame):
  * @code
- * Scene.collectFrameInput(Input);											// mouse movement since the last frame, for the next tick
- * while (AccumulatedTime >= TickDuration)									// (main.cpp also caps the ticks per frame)
+ * InputCommandBuilder.collectFrameInput(Input, IsKeyboardUsedByUserInterface);	// keys -> actions, presses and mouse movement add up
+ * while (AccumulatedTime >= TickDuration)										// (main.cpp also caps the ticks per frame)
  * {
- *     Scene.runSimulationTick(Input, Settings, TickDuration);				// gameplay: movement -> rotations -> transform hierarchy
+ *     const PlayerInputCommand Command = InputCommandBuilder.buildCommandForTick(Scene.getCurrentSimulationTickNumber() + 1);
+ *     Scene.runSimulationTick(Command, Settings, TickDuration);				// gameplay: movement -> rotations -> transform hierarchy
  *     AccumulatedTime -= TickDuration;
  * }
  * Scene.updatePresentation(FrameDuration, AccumulatedTime / TickDuration);	// sprite animation, interpolated render transforms
@@ -193,12 +194,13 @@ public:
 	 * constant rotations, then the transform hierarchy.
 	 *
 	 * Remembers every transform first (PreviousTransformComponent), so updatePresentation can draw between this tick and
-	 * the one before. Uses up the mouse movement gathered by collectFrameInput.
-	 * @param Input This frame's keyboard and mouse state (held keys).
+	 * the one before. The simulation sees no keyboard or mouse, only commands: from this machine's
+	 * PlayerInputCommandBuilder today, from the network or a recording later.
+	 * @param LocalPlayerCommand What the local player wants this tick.
 	 * @param EngineSettings The engine settings (the camera control scheme, scene can override the engine settings).
 	 * @param TickDurationInSeconds How long one tick lasts: always the same for a given tick rate.
 	 */
-	void runSimulationTick(const InputManager& Input, const HephaestianSettings& EngineSettings, float TickDurationInSeconds);
+	void runSimulationTick(const PlayerInputCommand& LocalPlayerCommand, const HephaestianSettings& EngineSettings, float TickDurationInSeconds);
 	/**
 	 * @brief The things the player sees, but aren't vital to gameplay: sprite animation, then the interpolated render
 	 * transforms (RenderTransformComponent) the camera, models, sprites and audio read.
@@ -246,19 +248,7 @@ public:
 	 */
 	[[nodiscard]] std::uint64_t getCurrentSimulationTickNumber() const noexcept { return m_CurrentSimulationTickNumber; }
 
-	/**
-	 * @brief Gathers this frame's mouse movement for the next tick. Call once per frame, before the ticks.
-	 *
-	 * Frames and ticks don't line up: a frame may run no tick (the movement waits for the next one) or several (only the
-	 * first gets it, so it isn't applied twice).
-	 * @param Input This frame's keyboard and mouse state.
-	 */
-	void collectFrameInput(const InputManager& Input);
-
 private:
-	/// Mouse movement since the last tick: summed every frame by collectFrameInput, used up by the next runSimulationTick
-	glm::vec2 m_UnconsumedMouseMovementDeltaInPixels{ 0.0f };
-
 	entt::registry m_Registry;							///< Every entity and component
 	entt::entity m_ActiveCameraEntity{ entt::null };	///< See setActiveCameraEntity
 	bool m_HasWarnedAboutMissingActiveCamera{ false };	///< So a missing camera is warned about once

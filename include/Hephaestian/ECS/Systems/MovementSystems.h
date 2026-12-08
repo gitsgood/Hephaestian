@@ -5,9 +5,12 @@
 #ifndef HEPHAESTIAN_MOVEMENTSYSTEMS_H
 #define HEPHAESTIAN_MOVEMENTSYSTEMS_H
 
+#include <optional>
+#include <string_view>
+
 #include <entt/entt.hpp>
 
-#include "Hephaestian/Input/InputManager.h"
+#include "Hephaestian/Input/PlayerInputCommand.h"
 
 namespace Hephaestian::Systems
 {
@@ -36,15 +39,13 @@ enum class CameraControlScheme
 [[nodiscard]] std::string_view getCameraControlSchemeName(CameraControlScheme ControlScheme) noexcept;
 
 /**
- * @brief Moves and rotates every entity with a FreeFlyMovementControllerComponent from keyboard and mouse input.
+ * @brief Moves and rotates every entity with a FreeFlyMovementControllerComponent from a player's command.
  * @param Registry The scene's entities.
- * @param Input This frame's keyboard and mouse state (held keys, whether the cursor is captured).
- * @param MouseMovementDeltaInPixels The mouse movement to apply this tick: everything since the last tick (see
- * Scene::collectFrameInput).
+ * @param PlayerCommand What the player wants this tick (actions held, mouse movement since the last tick).
  * @param ControlScheme How to turn (see CameraControlScheme).
  * @param DeltaTimeInSeconds How long one simulation tick lasts.
  */
-void updateFreeFlyMovementControllers(entt::registry& Registry, const InputManager& Input, glm::vec2 MouseMovementDeltaInPixels, CameraControlScheme ControlScheme, float DeltaTimeInSeconds);
+void updateFreeFlyMovementControllers(entt::registry& Registry, const PlayerInputCommand& PlayerCommand, CameraControlScheme ControlScheme, float DeltaTimeInSeconds);
 
 /**
  * @brief Spins every entity with a ConstantRotationComponent.

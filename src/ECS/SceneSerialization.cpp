@@ -124,7 +124,6 @@ void Scene::clear()
 	m_LoadedSceneFilePath.clear();
 	m_SceneAssetTable = {};
 	m_EnvironmentOverrides = {};
-	m_UnconsumedMouseMovementDeltaInPixels = { 0.0f, 0.0f };
 }
 
 bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets::AssetLibrary& AssetLibraryToLoadFrom)

@@ -142,19 +142,17 @@ void Scene::setAudioEngine(Audio::AudioEngine& AudioEngineToUse)
 	m_AudioEngine = &AudioEngineToUse;
 }
 
-void Scene::runSimulationTick(const InputManager& Input, const HephaestianSettings& EngineSettings, float TickDurationInSeconds)
+void Scene::runSimulationTick(const PlayerInputCommand& LocalPlayerCommand, const HephaestianSettings& EngineSettings, float TickDurationInSeconds)
 {
+	// Remember where everything is BEFORE this tick moves it: previous = start of tick, current = end of tick
 	snapInterpolationToCurrentTransforms();
 
-	const glm::vec2 MouseMovementDeltaForThisTick = m_UnconsumedMouseMovementDeltaInPixels;
-	m_UnconsumedMouseMovementDeltaInPixels = { 0.0f, 0.0f };
-
-	// The scene's control scheme when it sets one, otherwise the engine's (by reference: no string copy every frame)
+	// The scene's control scheme when it sets one, otherwise the engine's (by reference: no string copy every tick)
 	const std::string& ControlSchemeName = m_EnvironmentOverrides.m_CameraControlScheme.has_value() ? m_EnvironmentOverrides.m_CameraControlScheme.value() : EngineSettings.m_CameraControlScheme;
 	const Systems::CameraControlScheme ControlScheme = Systems::parseCameraControlSchemeName(ControlSchemeName).value_or(Systems::CameraControlScheme::WorldCoordinates);
 
 	// Order matters: everything that moves things goes first, then the hierarchy turns local transforms into world ones
-	Systems::updateFreeFlyMovementControllers(m_Registry, Input, MouseMovementDeltaForThisTick, ControlScheme, TickDurationInSeconds);
+	Systems::updateFreeFlyMovementControllers(m_Registry, LocalPlayerCommand, ControlScheme, TickDurationInSeconds);
 	Systems::updateConstantRotations(m_Registry, TickDurationInSeconds);
 
 	++m_CurrentSimulationTickNumber;
@@ -226,11 +224,6 @@ void Scene::renderToRenderer(Vulkanised::VulkanRenderer& Renderer)
 	Systems::buildRenderInstancesFromModelRenderers(m_Registry, Renderer, m_RenderInstancesForCurrentFrame);
 	Systems::appendRenderInstancesFromSpriteRenderers(m_Registry, m_RenderInstancesForCurrentFrame);
 	Renderer.SubmitFrame(m_RenderInstancesForCurrentFrame);
-}
-
-void Scene::collectFrameInput(const InputManager& Input)
-{
-	m_UnconsumedMouseMovementDeltaInPixels += Input.getMouseMovementDeltaThisFrame();
 }
 
 }

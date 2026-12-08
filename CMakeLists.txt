@@ -91,6 +91,8 @@ set(SOURCES
     include/Hephaestian/Settings/HephaestianSettings.h          src/Settings/HephaestianSettings.cpp
     include/Hephaestian/Settings/HephaestianSettingsManager.h   src/Settings/HephaestianSettingsManager.cpp
     include/Hephaestian/UI/HephaestianSettingsWidget.h          src/UI/HephaestianSettingsWidget.cpp
+    include/Hephaestian/Input/PlayerInputCommand.h
+    include/Hephaestian/Input/PlayerInputCommandBuilder.h       src/Input/PlayerInputCommandBuilder.cpp
 )
 
 # Define your executable using the SOURCES variable

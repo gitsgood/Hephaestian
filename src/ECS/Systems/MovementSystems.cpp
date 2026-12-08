@@ -92,23 +92,23 @@ std::string_view getCameraControlSchemeName(CameraControlScheme ControlScheme) n
 	}
 }
 
-void updateFreeFlyMovementControllers(entt::registry& Registry, const InputManager& Input, glm::vec2 MouseMovementDeltaInPixels, CameraControlScheme ControlScheme, float DeltaTimeInSeconds)
+void updateFreeFlyMovementControllers(entt::registry& Registry, const PlayerInputCommand& PlayerCommand, CameraControlScheme ControlScheme, float DeltaTimeInSeconds)
 {
 	auto EntitiesWithFreeFlyControllers = Registry.view<Components::TransformComponent, const Components::FreeFlyMovementControllerComponent>();
 
 	EntitiesWithFreeFlyControllers.each([&](Components::TransformComponent& Transform, const Components::FreeFlyMovementControllerComponent& Controller)
 	{
-		// 1. LOOK AROUND (mouse) AND ROLL (keys)
-		const bool IsAllowedToLookAround = !Controller.m_OnlyLookAroundWhileMouseCursorIsCaptured || Input.isMouseCursorCaptured();
-		const bool HasMouseLookMoved = IsAllowedToLookAround && (MouseMovementDeltaInPixels.x != 0.0f || MouseMovementDeltaInPixels.y != 0.0f);
+		// 1. LOOK AROUND (mouse) AND ROLL (actions)
+		const bool IsAllowedToLookAround = !Controller.m_OnlyLookAroundWhileMouseCursorIsCaptured || PlayerCommand.m_IsMouseCursorCaptured;
+		const glm::vec2& LookDeltaInPixels = PlayerCommand.m_LookDeltaInPixels;
+		const bool HasMouseLookMoved = IsAllowedToLookAround && (LookDeltaInPixels.x != 0.0f || LookDeltaInPixels.y != 0.0f);
 
-		float RequestedRollDirection{ 0.0f };	// +1 counter-clockwise, -1 clockwise, 0 for neither (or both)
-		if (Input.isKeyHeld(Controller.m_RollCounterClockwiseKey)) { RequestedRollDirection += 1.0f; }
-		if (Input.isKeyHeld(Controller.m_RollClockwiseKey)) { RequestedRollDirection -= 1.0f; }
+		// +1 counter-clockwise, -1 clockwise, 0 for neither (or both)
+		const float RequestedRollDirection = PlayerCommand.getActionAxis(InputAction::RollCounterClockwise, InputAction::RollClockwise);
 
 		// The same turn for both modes; they only differ in how it's applied
-		const float YawChangeInRadians = HasMouseLookMoved ? -MouseMovementDeltaInPixels.x * Controller.m_MouseLookSensitivityInRadiansPerPixel : 0.0f;
-		const float PitchChangeInRadians = HasMouseLookMoved ? -MouseMovementDeltaInPixels.y * Controller.m_MouseLookSensitivityInRadiansPerPixel : 0.0f;
+		const float YawChangeInRadians = HasMouseLookMoved ? -LookDeltaInPixels.x * Controller.m_MouseLookSensitivityInRadiansPerPixel : 0.0f;
+		const float PitchChangeInRadians = HasMouseLookMoved ? -LookDeltaInPixels.y * Controller.m_MouseLookSensitivityInRadiansPerPixel : 0.0f;
 		const float RollChangeInRadians = RequestedRollDirection * Controller.m_RollSpeedInRadiansPerSecond * DeltaTimeInSeconds;
 
 		if (HasMouseLookMoved || RequestedRollDirection != 0.0f)
@@ -138,21 +138,19 @@ void updateFreeFlyMovementControllers(entt::registry& Registry, const InputManag
 		const glm::vec3 RightDirection = Transform.m_LocalRotation * c_UnrotatedRightDirection;
 		const glm::vec3 UpDirection = (ControlScheme == CameraControlScheme::Relative) ? Transform.m_LocalRotation * c_UnrotatedUpDirection : c_WorldUpDirection;
 
-		glm::vec3 RequestedMovementDirection{ 0.0f };
-		if (Input.isKeyHeld(Controller.m_MoveForwardKey))	{ RequestedMovementDirection += ForwardDirection; }
-		if (Input.isKeyHeld(Controller.m_MoveBackwardKey))	{ RequestedMovementDirection -= ForwardDirection; }
-		if (Input.isKeyHeld(Controller.m_MoveRightKey))		{ RequestedMovementDirection += RightDirection; }
-		if (Input.isKeyHeld(Controller.m_MoveLeftKey))		{ RequestedMovementDirection -= RightDirection; }
-		if (Input.isKeyHeld(Controller.m_MoveUpKey))		{ RequestedMovementDirection += UpDirection; }
-		if (Input.isKeyHeld(Controller.m_MoveDownKey))		{ RequestedMovementDirection -= UpDirection; }
+		// Each axis is +1, -1 or 0, so this is the sum of the held directions, like the six ifs it replaces
+		const glm::vec3 RequestedMovementDirection =
+			ForwardDirection * PlayerCommand.getActionAxis(InputAction::MoveForward, InputAction::MoveBackward) +
+			RightDirection * PlayerCommand.getActionAxis(InputAction::MoveRight, InputAction::MoveLeft) +
+			UpDirection * PlayerCommand.getActionAxis(InputAction::MoveUp, InputAction::MoveDown);
 
 		// Normalise so going diagonally isn't faster than going straight
 		const float RequestedMovementLength = glm::length(RequestedMovementDirection);
 		if (RequestedMovementLength > 0.0001f)
 		{
-			const float SpeedMultiplier = Input.isKeyHeld(Controller.m_SprintKey) ? Controller.m_SprintMovementSpeedMultiplier : 1.0f;
-			const float DistanceToTravelThisFrame = Controller.m_MovementSpeedInUnitsPerSecond * SpeedMultiplier * DeltaTimeInSeconds;
-			Transform.m_LocalPosition += (RequestedMovementDirection / RequestedMovementLength) * DistanceToTravelThisFrame;
+			const float SpeedMultiplier = PlayerCommand.isActionHeld(InputAction::Sprint) ? Controller.m_SprintMovementSpeedMultiplier : 1.0f;
+			const float DistanceToTravelThisTick = Controller.m_MovementSpeedInUnitsPerSecond * SpeedMultiplier * DeltaTimeInSeconds;
+			Transform.m_LocalPosition += (RequestedMovementDirection / RequestedMovementLength) * DistanceToTravelThisTick;
 		}
 	});
 }

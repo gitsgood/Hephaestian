@@ -13,6 +13,7 @@
 #include "Hephaestian/Assets/AssetLibrary.h"
 #include "Hephaestian/Core/AssetPaths.h"
 #include "Hephaestian/Input/InputManager.h"
+#include "Hephaestian/Input/PlayerInputCommandBuilder.h"
 #include "Hephaestian/ECS/Scene.h"
 #include "Hephaestian/Settings/HephaestianSettingsManager.h"
 #include "Hephaestian/UI/HephaestianSettingsWidget.h"
@@ -177,6 +178,9 @@ auto main(int ArgumentCount, char** Arguments) -> int
 
 	LOGH("Controls: left click to capture the mouse, Escape to release it, WASD/QE to move, ZX to roll, Shift to sprint, F12 for a screenshot. Settings and scenes are in the ImGui window.");
 
+	// This machine's player: keys -> actions -> one command per tick (bindings live here, not on the entities)
+	PlayerInputCommandBuilder LocalPlayerInputCommandBuilder;
+
 	double LastFrameTimeInSeconds{ glfwGetTime() };
 	double SimulationTimeAccumulatorInSeconds{ 0.0 };
 
@@ -255,8 +259,9 @@ auto main(int ArgumentCount, char** Arguments) -> int
 			}
 		}
 
-		// 3. SIMULATION: zero or more fixed ticks; then PRESENTATION: per frame
-		GameScene.collectFrameInput(Input);
+		// 3. SIMULATION: zero or more fixed ticks, each driven by one command; then PRESENTATION: per frame
+		// While an ImGui text field has the keyboard, typing doesn't fly the camera around
+		LocalPlayerInputCommandBuilder.collectFrameInput(Input, ImGuiInputOutput.WantCaptureKeyboard);
 
 		// Enough ticks to catch up on the longest frame we allow, whatever the tick rate (6 at 60 Hz, 24 at 240 Hz). Only a
 		// frame longer than that (when ticks themselves are too slow) drops the backlog: protection against the spiral of death.
@@ -265,7 +270,8 @@ auto main(int ArgumentCount, char** Arguments) -> int
 		int SimulationTicksThisFrame{ 0 };
 		while (SimulationTimeAccumulatorInSeconds >= SimulationTickDurationInSeconds && SimulationTicksThisFrame < MaximumSimulationTicksThisFrame)
 		{
-			GameScene.runSimulationTick(Input, SettingsManager.getCurrentSettings(), static_cast<float>(SimulationTickDurationInSeconds));
+			const PlayerInputCommand LocalPlayerCommand = LocalPlayerInputCommandBuilder.buildCommandForTick(GameScene.getCurrentSimulationTickNumber() + 1);
+			GameScene.runSimulationTick(LocalPlayerCommand, SettingsManager.getCurrentSettings(), static_cast<float>(SimulationTickDurationInSeconds));
 			SimulationTimeAccumulatorInSeconds -= SimulationTickDurationInSeconds;
 			++SimulationTicksThisFrame;
 		}
