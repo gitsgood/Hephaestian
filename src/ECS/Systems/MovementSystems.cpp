@@ -100,16 +100,15 @@ void updateFreeFlyMovementControllers(entt::registry& Registry, const InputManag
 	{
 		// 1. LOOK AROUND (mouse) AND ROLL (keys)
 		const bool IsAllowedToLookAround = !Controller.m_OnlyLookAroundWhileMouseCursorIsCaptured || Input.isMouseCursorCaptured();
-		const glm::vec2 MouseMovementDelta = MouseMovementDeltaInPixels;
-		const bool HasMouseLookMoved = IsAllowedToLookAround && (MouseMovementDelta.x != 0.0f || MouseMovementDelta.y != 0.0f);
+		const bool HasMouseLookMoved = IsAllowedToLookAround && (MouseMovementDeltaInPixels.x != 0.0f || MouseMovementDeltaInPixels.y != 0.0f);
 
 		float RequestedRollDirection{ 0.0f };	// +1 counter-clockwise, -1 clockwise, 0 for neither (or both)
 		if (Input.isKeyHeld(Controller.m_RollCounterClockwiseKey)) { RequestedRollDirection += 1.0f; }
 		if (Input.isKeyHeld(Controller.m_RollClockwiseKey)) { RequestedRollDirection -= 1.0f; }
 
 		// The same turn for both modes; they only differ in how it's applied
-		const float YawChangeInRadians = HasMouseLookMoved ? -MouseMovementDelta.x * Controller.m_MouseLookSensitivityInRadiansPerPixel : 0.0f;
-		const float PitchChangeInRadians = HasMouseLookMoved ? -MouseMovementDelta.y * Controller.m_MouseLookSensitivityInRadiansPerPixel : 0.0f;
+		const float YawChangeInRadians = HasMouseLookMoved ? -MouseMovementDeltaInPixels.x * Controller.m_MouseLookSensitivityInRadiansPerPixel : 0.0f;
+		const float PitchChangeInRadians = HasMouseLookMoved ? -MouseMovementDeltaInPixels.y * Controller.m_MouseLookSensitivityInRadiansPerPixel : 0.0f;
 		const float RollChangeInRadians = RequestedRollDirection * Controller.m_RollSpeedInRadiansPerSecond * DeltaTimeInSeconds;
 
 		if (HasMouseLookMoved || RequestedRollDirection != 0.0f)

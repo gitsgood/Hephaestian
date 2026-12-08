@@ -48,19 +48,25 @@ struct SceneEnvironmentOverrides
  * Anything not covered by the helpers here can be done straight on the registry
  * (getRegistry().emplace<...>(Entity, ...)): it's a perfectly normal entt::registry.
  *
- * Per frame:
+ * Per frame (the simulation runs in fixed ticks, zero or more per frame; everything else once per frame):
  * @code
- * Scene.runSimulationTick(Input, DeltaTimeInSeconds);	// gameplay: input -> movement -> animation -> transform hierarchy
- * Scene.updatePresentation(FrameDurationInSeconds, InterpolationFactor);	// the things you see
- * Scene.updateAudio(Settings, IsWindowActive);		// sources follow their entities, listener, volume -> OpenAL
- * Scene.renderToRenderer(Renderer);					// camera + render packet -> Vulkanised
+ * Scene.collectFrameInput(Input);											// mouse movement since the last frame, for the next tick
+ * while (AccumulatedTime >= TickDuration)									// (main.cpp also caps the ticks per frame)
+ * {
+ *     Scene.runSimulationTick(Input, Settings, TickDuration);				// gameplay: movement -> rotations -> transform hierarchy
+ *     AccumulatedTime -= TickDuration;
+ * }
+ * Scene.updatePresentation(FrameDuration, AccumulatedTime / TickDuration);	// sprite animation, interpolated render transforms
+ * Scene.updateAudio(Settings, IsWindowActive);								// sources follow their entities, listener, volume -> OpenAL
+ * Scene.renderToRenderer(Renderer);										// camera + render packet -> Vulkanised
  * @endcode
  */
 class Scene
 {
 public:
 	/**
-	 * @brief Makes an entity with a NameComponent, a TransformComponent and a WorldTransformComponent.
+	 * @brief Makes an entity with a NameComponent, a TransformComponent, and the components the transform systems need
+	 * (PreviousTransformComponent, WorldTransformComponent, RenderTransformComponent).
 	 * @param EntityName Its name (doesn't have to be unique).
 	 * @return The new entity, at the origin.
 	 */
@@ -183,15 +189,20 @@ public:
 
 	// - Per frame
 	/**
-	 * @brief The things that HAVE to be consistent across multiple framerates
-	 * @param Input This frame's keyboard and mouse state.
+	 * @brief One fixed simulation step, the things that HAVE to be consistent across frame rates: free-fly controllers,
+	 * constant rotations, then the transform hierarchy.
+	 *
+	 * Remembers every transform first (PreviousTransformComponent), so updatePresentation can draw between this tick and
+	 * the one before. Uses up the mouse movement gathered by collectFrameInput.
+	 * @param Input This frame's keyboard and mouse state (held keys).
 	 * @param EngineSettings The engine settings (the camera control scheme, scene can override the engine settings).
-	 * @param DeltaTimeInSeconds Time since the last frame.
+	 * @param TickDurationInSeconds How long one tick lasts: always the same for a given tick rate.
 	 */
 	void runSimulationTick(const InputManager& Input, const HephaestianSettings& EngineSettings, float TickDurationInSeconds);
 	/**
-	 * @brief The things the player sees, but aren't vital to gameplay.
-	 * @param FrameDurationInSeconds The time difference between the tick and the frame, affects the ensuing interpolation.
+	 * @brief The things the player sees, but aren't vital to gameplay: sprite animation, then the interpolated render
+	 * transforms (RenderTransformComponent) the camera, models, sprites and audio read.
+	 * @param FrameDurationInSeconds Real time since the last frame (sprite animation runs on it).
 	 * @param InterpolationFactor How far we are between the last tick and the next one, 0 to 1
 	 * (accumulator / tick duration). 0 draws the previous tick, 1 the latest one.
 	 */
@@ -202,7 +213,7 @@ public:
 	 */
 	void snapInterpolationToCurrentTransforms();
 	/**
-	 * @brief Audio, after updateSimulation (sources follow their entity's world transform).
+	 * @brief Audio, after updatePresentation (sources follow their entity's render transform).
 	 *
 	 * Applies the HRTF setting, starts and moves sources, puts the listener on its entity (or the active camera), and
 	 * sets the output volume: the scene's audioVolume, else the engine setting; silent when muted, or when
@@ -229,18 +240,23 @@ public:
 	[[nodiscard]] const entt::registry& getRegistry() const noexcept { return m_Registry; }
 
 	/**
-	 * @brief Non mutable getter for CurrentSimulationTickNumber
-	 * @return m_CurrentSimulationTickNumber
+	 * @brief How many simulation ticks have run (the same number on every machine running the same game, which is what
+	 * networking and scripts will refer to).
+	 * @return The number of the latest tick, 0 before the first one.
 	 */
-	[[nodiscard]] const std::uint64_t getCurrentSimulationTickNumber() const noexcept { return m_CurrentSimulationTickNumber; }
+	[[nodiscard]] std::uint64_t getCurrentSimulationTickNumber() const noexcept { return m_CurrentSimulationTickNumber; }
 
-	/*
-	 * @brief Call once per frame, before the ticks
+	/**
+	 * @brief Gathers this frame's mouse movement for the next tick. Call once per frame, before the ticks.
+	 *
+	 * Frames and ticks don't line up: a frame may run no tick (the movement waits for the next one) or several (only the
+	 * first gets it, so it isn't applied twice).
+	 * @param Input This frame's keyboard and mouse state.
 	 */
 	void collectFrameInput(const InputManager& Input);
 
 private:
-	/// The separate simulation tick system fucks with mouse movement. This parameter serves to fix it.
+	/// Mouse movement since the last tick: summed every frame by collectFrameInput, used up by the next runSimulationTick
 	glm::vec2 m_UnconsumedMouseMovementDeltaInPixels{ 0.0f };
 
 	entt::registry m_Registry;							///< Every entity and component

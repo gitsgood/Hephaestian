@@ -9,6 +9,7 @@
 #ifndef HEPHAESTIAN_HEPHAESTIANSETTINGS_H
 #define HEPHAESTIAN_HEPHAESTIANSETTINGS_H
 
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <optional>
@@ -19,10 +20,10 @@
 namespace Hephaestian
 {
 
-	/// The simulation tick rate's allowed range. Below 10 Hz the game feels sluggish; above 240 Hz each tick has very little
-	/// time to run in, and the spiral-of-death guard would kick in constantly.
-	constexpr int c_MinimumSimulationTickRateInHertz{ 10 };
-	constexpr int c_MaximumSimulationTickRateInHertz{ 240 };
+// The simulation tick rate's allowed range. Below 10 Hz the game feels sluggish; above 240 Hz each tick has very little
+// time to run in.
+constexpr int c_MinimumSimulationTickRateInHertz{ 10 };		///< Lowest allowed HephaestianSettings::m_SimulationTickRateInHertz
+constexpr int c_MaximumSimulationTickRateInHertz{ 240 };	///< Highest allowed HephaestianSettings::m_SimulationTickRateInHertz
 
 /**
  * @brief Engine-wide settings, read from HephaestianSettings.json next to the executable (in the repository in Debug builds).

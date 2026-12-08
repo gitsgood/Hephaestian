@@ -17,7 +17,9 @@
 #include "Hephaestian/Settings/HephaestianSettingsManager.h"
 #include "Hephaestian/UI/HephaestianSettingsWidget.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -175,11 +177,12 @@ auto main(int ArgumentCount, char** Arguments) -> int
 
 	LOGH("Controls: left click to capture the mouse, Escape to release it, WASD/QE to move, ZX to roll, Shift to sprint, F12 for a screenshot. Settings and scenes are in the ImGui window.");
 
-	//float LastFrameTimeInSeconds = static_cast<float>(glfwGetTime());
 	double LastFrameTimeInSeconds{ glfwGetTime() };
 	double SimulationTimeAccumulatorInSeconds{ 0.0 };
 
-	constexpr int c_MaximumSimulationTicksPerFrame{ 5 };
+	// The longest a frame is allowed to count as: a breakpoint, a window drag or a resize doesn't cause a huge catch-up.
+	// It also sets how many ticks one frame may run (see MaximumSimulationTicksThisFrame), so the cap scales with the tick rate.
+	constexpr double c_MaximumFrameDurationInSeconds{ 0.1 };
 
 	// --- GAME LOOP ---
 	while (!glfwWindowShouldClose(window.load().get()))
@@ -190,7 +193,7 @@ auto main(int ArgumentCount, char** Arguments) -> int
 
 		const double CurrentFrameTimeInSeconds = glfwGetTime();
 		// Clamped so a breakpoint, a window drag or a resize doesn't teleport everything on the next frame
-		const double FrameDurationInSeconds = std::min(CurrentFrameTimeInSeconds - LastFrameTimeInSeconds, (double)0.1f);
+		const double FrameDurationInSeconds = std::min(CurrentFrameTimeInSeconds - LastFrameTimeInSeconds, c_MaximumFrameDurationInSeconds);
 		SimulationTimeAccumulatorInSeconds += FrameDurationInSeconds;
 		// Read every frame, so changing the tick rate in the settings (or the JSON) applies immediately
 		const double SimulationTickDurationInSeconds = SettingsManager.getCurrentSettings().getSimulationTickDurationInSeconds();
@@ -255,14 +258,18 @@ auto main(int ArgumentCount, char** Arguments) -> int
 		// 3. SIMULATION: zero or more fixed ticks; then PRESENTATION: per frame
 		GameScene.collectFrameInput(Input);
 
+		// Enough ticks to catch up on the longest frame we allow, whatever the tick rate (6 at 60 Hz, 24 at 240 Hz). Only a
+		// frame longer than that (when ticks themselves are too slow) drops the backlog: protection against the spiral of death.
+		const int MaximumSimulationTicksThisFrame = static_cast<int>(std::ceil(c_MaximumFrameDurationInSeconds / SimulationTickDurationInSeconds));
+
 		int SimulationTicksThisFrame{ 0 };
-		while (SimulationTimeAccumulatorInSeconds >= SimulationTickDurationInSeconds && SimulationTicksThisFrame < c_MaximumSimulationTicksPerFrame)
+		while (SimulationTimeAccumulatorInSeconds >= SimulationTickDurationInSeconds && SimulationTicksThisFrame < MaximumSimulationTicksThisFrame)
 		{
 			GameScene.runSimulationTick(Input, SettingsManager.getCurrentSettings(), static_cast<float>(SimulationTickDurationInSeconds));
 			SimulationTimeAccumulatorInSeconds -= SimulationTickDurationInSeconds;
 			++SimulationTicksThisFrame;
 		}
-		if (SimulationTicksThisFrame == c_MaximumSimulationTicksPerFrame)
+		if (SimulationTicksThisFrame == MaximumSimulationTicksThisFrame)
 		{
 			SimulationTimeAccumulatorInSeconds = std::min(SimulationTimeAccumulatorInSeconds, SimulationTickDurationInSeconds);	// Too far behind: drop the backlog (slow motion beats freezing)
 		}
