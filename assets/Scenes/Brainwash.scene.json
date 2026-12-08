@@ -1,217 +1,1081 @@
 {
-    "assets": {
-        "spriteSheets": {
-            "Bibi": "Sprites/Bibi",
-            "Mizrachi": "Sprites/Mizrachi",
-            "Baruch": "Sprites/Baruch",
-            "MikeOHearn": "Sprites/MikeOHearn.spritesheet.json",
-            "Ricardo": "Sprites/Ricardo",
-            "Skibidibop": "Sprites/Skibidibop",
-            "Bellybop": "Sprites/Belly",
-            "Hesitated": "Sprites/Hesitated"
-        },
-        "sounds": {
-            "BibiSpeaks": "Audio/BibiSpeaks.mp3",
-            "MizrachiSpeaks": "Audio/MizrachiSpeaks.mp3",
-            "BaruchScreams": "Audio/BaruchScreams.mp3",
-            "BabyDontHurtMe": "Audio/BabyDontHurtMe.mp3",
-            "UGotThat": "Audio/ugotthat.mp3",
-            "SkibidiYesYes": "Audio/Skibidibop.mp3",
-            "Pain": "Audio/Hellraiser.mp3"
-        }
-    },
-    "clearColour": [0, 0, 0],
-    "entities": [
-        {
-            "id": "Player",
-            "position": [0, 1, 0],
-            "freeFlyController": {}
-        },
-        {
-            "id": "PlayerCamera",
-            "parent": "Player",
-            "camera": {}
-        },
-        {
-            "id": "BibisRotator",
-            "position": [0,1,0],
-            "constantRotation": { "axis": [0, 1, 0], "degreesPerSecond": 1 }
-        },
-        {
-            "id": "MizrachisRotator",
-            "position": [0,1,0],
-            "constantRotation": { "axis": [0, 1, 0], "degreesPerSecond": 1 }
-        },
-        {
-            "id": "BaruchsRotator",
-            "position": [0,1,0],
-            "constantRotation": { "axis": [0, 1, 0], "degreesPerSecond": 1 }
-        },
-        {
-            "id": "MikesRotator",
-            "position": [1,1,0],
-            "constantRotation": { "axis": [0, -1, 0], "degreesPerSecond": 20 }
-        },
-        {
-            "id": "RicardosRotator",
-            "position": [0,1,0],
-            "constantRotation": { "axis": [0, 1, 0], "degreesPerSecond": 15 }
-        },
-        {
-            "id": "SkibidiRotator",
-            "position": [0,1,0],
-            "constantRotation": { "axis": [0, 1, 0], "degreesPerSecond": 10 }
-        },
-        {
-            "id": "PainRotator",
-            "position": [0,1,0],
-            "constantRotation": { "axis": [0, 1, 0], "degreesPerSecond": -5 }
-        },
-        {
-            "id": "BibiHimself",
-            "parent": "BibisRotator",
-            "position": [0, 0, -35],
-            "rotationInDegrees": [0, 0, 0],
-            "scale": [20, 20, 20],
-            "sprite": { "sheet": "Bibi", "billboard": "" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "BibiSpeaks", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 30, "falloff": ""}
-        },
-        {
-            "id": "BibiReflection",
-            "parent": "BibisRotator",
-            "position": [0, 0, -35],
-            "rotationInDegrees": [180, 0, 0],
-            "scale": [20, 20, 20],
-            "sprite": { "sheet": "Bibi", "billboard": "" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "BibiSpeaks", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 30, "falloff": ""}
-        },
-        {
-            "id": "BibiHimself1",
-            "parent": "BibisRotator",
-            "position": [0, 0, 35],
-            "rotationInDegrees": [0, 0, 0],
-            "scale": [20, 20, 20],
-            "sprite": { "sheet": "Bibi", "billboard": "" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "BibiSpeaks", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 30, "falloff": ""}
-        },
-        {
-            "id": "BibiReflection1",
-            "parent": "BibisRotator",
-            "position": [0, 0, 35],
-            "rotationInDegrees": [180, 0, 0],
-            "scale": [20, 20, 20],
-            "sprite": { "sheet": "Bibi", "billboard": "" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "BibiSpeaks", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 30, "falloff": ""}
-        },
-        {
-            "id": "BibiHimself2",
-            "parent": "BibisRotator",
-            "position": [35, 0, 0],
-            "rotationInDegrees": [0, 90, 0],
-            "scale": [20, 20, 20],
-            "sprite": { "sheet": "Bibi", "billboard": "" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "BibiSpeaks", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 30, "falloff": ""}
-        },
-        {
-            "id": "BibiReflection2",
-            "parent": "BibisRotator",
-            "position": [35, 0, 0],
-            "rotationInDegrees": [180, 90, 0],
-            "scale": [20, 20, 20],
-            "sprite": { "sheet": "Bibi", "billboard": "" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "BibiSpeaks", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 30, "falloff": ""}
-        },
-        {
-            "id": "BibiHimself3",
-            "parent": "BibisRotator",
-            "position": [-35, 0, 0],
-            "rotationInDegrees": [0, 90, 0],
-            "scale": [20, 20, 20],
-            "sprite": { "sheet": "Bibi", "billboard": "" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "BibiSpeaks", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 30, "falloff": ""}
-        },
-        {
-            "id": "BibiReflection3",
-            "parent": "BibisRotator",
-            "position": [-35, 0, 0],
-            "rotationInDegrees": [180, 90, 0],
-            "scale": [20, 20, 20],
-            "sprite": { "sheet": "Bibi", "billboard": "" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "BibiSpeaks", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 30, "falloff": ""}
-        },
-        {
-            "id": "MizrachiHimself",
-            "parent": "MizrachisRotator",
-            "position": [0, 40, -45],
-            "rotationInDegrees": [90, 0, 0],
-            "scale": [20, 15, 20],
-            "sprite": { "sheet": "Mizrachi", "billboard": "" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "MizrachiSpeaks", "loop": true, "spatial": true, "minDistance": 20, "maxDistance": 60, "falloff": "", "rolloff": 0.1}
-        },
-        {
-            "id": "BaruchTheOneAndOnly",
-            "parent": "BaruchsRotator",
-            "position": [0, -40, 25],
-            "rotationInDegrees": [-90, 0, 0],
-            "scale": [20, 20, 20],
-            "sprite": { "sheet": "Baruch", "billboard": "" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "BaruchScreams", "loop": true, "spatial": true, "minDistance": 5, "maxDistance": 30, "falloff": "", "rolloff": 0.6}
-        },
-        {
-            "id": "MikeDontHurtMe",
-            "parent": "MikesRotator",
-            "position": [11, 0, 0],
-            "scale": [1, 1, 1],
-            "sprite": { "sheet": "MikeOHearn", "billboard": "faceCamera" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "BabyDontHurtMe", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 20, "falloff": "linear"}
-        },
-        {
-            "id": "RicardoTheGoat",
-            "parent": "RicardosRotator",
-            "position": [10, 0, 0],
-            "scale": [2, 2, 2],
-            "sprite": { "sheet": "Ricardo", "billboard": "faceCamera" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "UGotThat", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 30, "falloff": "linear"}
-        },
-        {
-            "id": "SkibidiDomDomYesYesYes",
-            "parent": "SkibidiRotator",
-            "position": [10, -10, 0],
-            "scale": [5, 5, 5],
-            "sprite": { "sheet": "Skibidibop", "billboard": "faceCamera" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "SkibidiYesYes", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 20, "falloff": ""}
-        },
-        {
-            "id": "Belly",
-            "parent": "SkibidiDomDomYesYesYes",
-            "position": [1, 3, 0],
-            "scale": [0.5, 0.5, 0.5],
-            "sprite": { "sheet": "Bellybop", "billboard": "faceCamera" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "SkibidiYesYes", "loop": true, "spatial": true, "minDistance": 3, "maxDistance": 30, "falloff": ""}
-        },
-        {
-            "id": "PainHesitated",
-            "parent": "PainRotator",
-            "position": [10, -10, -15],
-            "scale": [3, 3, 3],
-            "sprite": { "sheet": "Hesitated", "billboard": "faceCamera" },
-            "spriteAnimation": { "clip": "play" },
-            "audio": { "sound": "Pain", "loop": true, "spatial": true, "minDistance": 10, "maxDistance": 30, "falloff": "", "rolloff": 0.5}
-        }
-    ],
-    "activeCamera": "PlayerCamera"
+   "assets": {
+      "models": {},
+      "textures": {},
+      "spriteSheets": {
+         "Baruch": "Sprites/Baruch",
+         "Bellybop": "Sprites/Belly",
+         "Bibi": "Sprites/Bibi",
+         "Hesitated": "Sprites/Hesitated",
+         "MikeOHearn": "Sprites/MikeOHearn.spritesheet.json",
+         "Mizrachi": "Sprites/Mizrachi",
+         "Ricardo": "Sprites/Ricardo",
+         "Skibidibop": "Sprites/Skibidibop"
+      },
+      "sounds": {
+         "BabyDontHurtMe": "Audio/BabyDontHurtMe.mp3",
+         "BaruchScreams": "Audio/BaruchScreams.mp3",
+         "BibiSpeaks": "Audio/BibiSpeaks.mp3",
+         "MizrachiSpeaks": "Audio/MizrachiSpeaks.mp3",
+         "Pain": "Audio/Hellraiser.mp3",
+         "SkibidiYesYes": "Audio/Skibidibop.mp3",
+         "UGotThat": "Audio/ugotthat.mp3"
+      }
+   },
+   "clearColour": [
+      0,
+      0,
+      0
+   ],
+   "entities": [
+      {
+         "id": "Player",
+         "uid": "7649a28467ce0f46",
+         "position": [
+            0,
+            1,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "freeFlyController": {
+            "movementSpeed": 3,
+            "sprintMultiplier": 3,
+            "mouseSensitivity": 0.0025
+         }
+      },
+      {
+         "id": "PlayerCamera",
+         "uid": "481e32bed68dc9fe",
+         "parent": "Player",
+         "position": [
+            0,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "camera": {
+            "verticalFieldOfViewInDegrees": 60,
+            "nearClippingPlane": 0.1,
+            "farClippingPlane": 1000
+         }
+      },
+      {
+         "id": "BibisRotator",
+         "uid": "85132175d13059a8",
+         "position": [
+            0,
+            1,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0.9833,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "constantRotation": {
+            "axis": [
+               0,
+               1,
+               0
+            ],
+            "degreesPerSecond": 1
+         }
+      },
+      {
+         "id": "MizrachisRotator",
+         "uid": "0ed0ade44a16ecc6",
+         "position": [
+            0,
+            1,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0.9833,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "constantRotation": {
+            "axis": [
+               0,
+               1,
+               0
+            ],
+            "degreesPerSecond": 1
+         }
+      },
+      {
+         "id": "BaruchsRotator",
+         "uid": "56c3cfb2d52e18e9",
+         "position": [
+            0,
+            1,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0.9833,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "constantRotation": {
+            "axis": [
+               0,
+               1,
+               0
+            ],
+            "degreesPerSecond": 1
+         }
+      },
+      {
+         "id": "MikesRotator",
+         "uid": "5e564d8a23a61b75",
+         "position": [
+            1,
+            1,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            -19.6667,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "constantRotation": {
+            "axis": [
+               0,
+               -1,
+               0
+            ],
+            "degreesPerSecond": 20
+         }
+      },
+      {
+         "id": "RicardosRotator",
+         "uid": "3508d86636139ebb",
+         "position": [
+            0,
+            1,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            14.75,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "constantRotation": {
+            "axis": [
+               0,
+               1,
+               0
+            ],
+            "degreesPerSecond": 15
+         }
+      },
+      {
+         "id": "SkibidiRotator",
+         "uid": "0d45e118b66f56c6",
+         "position": [
+            0,
+            1,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            9.8333,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "constantRotation": {
+            "axis": [
+               0,
+               1,
+               0
+            ],
+            "degreesPerSecond": 10
+         }
+      },
+      {
+         "id": "PainRotator",
+         "uid": "e7a7b15b27f1f116",
+         "position": [
+            0,
+            1,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            -4.9167,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "constantRotation": {
+            "axis": [
+               0,
+               1,
+               0
+            ],
+            "degreesPerSecond": -5
+         }
+      },
+      {
+         "id": "BibiHimself",
+         "uid": "f61d28f217f78b74",
+         "parent": "BibisRotator",
+         "position": [
+            0,
+            0,
+            -35
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            20,
+            20,
+            20
+         ],
+         "sprite": {
+            "sheet": "Bibi",
+            "frame": 19,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "BibiSpeaks",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 30,
+            "rolloff": 1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "BibiReflection",
+         "uid": "afff98392d5f0122",
+         "parent": "BibisRotator",
+         "position": [
+            0,
+            0,
+            -35
+         ],
+         "rotationInDegrees": [
+            -180,
+            0,
+            0
+         ],
+         "scale": [
+            20,
+            20,
+            20
+         ],
+         "sprite": {
+            "sheet": "Bibi",
+            "frame": 19,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "BibiSpeaks",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 30,
+            "rolloff": 1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "BibiHimself1",
+         "uid": "f4e29184532dc359",
+         "parent": "BibisRotator",
+         "position": [
+            0,
+            0,
+            35
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            20,
+            20,
+            20
+         ],
+         "sprite": {
+            "sheet": "Bibi",
+            "frame": 19,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "BibiSpeaks",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 30,
+            "rolloff": 1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "BibiReflection1",
+         "uid": "0854cfe2d63390d6",
+         "parent": "BibisRotator",
+         "position": [
+            0,
+            0,
+            35
+         ],
+         "rotationInDegrees": [
+            -180,
+            0,
+            0
+         ],
+         "scale": [
+            20,
+            20,
+            20
+         ],
+         "sprite": {
+            "sheet": "Bibi",
+            "frame": 19,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "BibiSpeaks",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 30,
+            "rolloff": 1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "BibiHimself2",
+         "uid": "76f34c57fb0d9d4b",
+         "parent": "BibisRotator",
+         "position": [
+            35,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            89.9802,
+            0
+         ],
+         "scale": [
+            20,
+            20,
+            20
+         ],
+         "sprite": {
+            "sheet": "Bibi",
+            "frame": 19,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "BibiSpeaks",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 30,
+            "rolloff": 1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "BibiReflection2",
+         "uid": "f11b75870ccb8a02",
+         "parent": "BibisRotator",
+         "position": [
+            35,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            180,
+            89.9802,
+            0
+         ],
+         "scale": [
+            20,
+            20,
+            20
+         ],
+         "sprite": {
+            "sheet": "Bibi",
+            "frame": 19,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "BibiSpeaks",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 30,
+            "rolloff": 1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "BibiHimself3",
+         "uid": "5ba0fc95dbd9424c",
+         "parent": "BibisRotator",
+         "position": [
+            -35,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            89.9802,
+            0
+         ],
+         "scale": [
+            20,
+            20,
+            20
+         ],
+         "sprite": {
+            "sheet": "Bibi",
+            "frame": 19,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "BibiSpeaks",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 30,
+            "rolloff": 1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "BibiReflection3",
+         "uid": "3e6e81262407bab0",
+         "parent": "BibisRotator",
+         "position": [
+            -35,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            180,
+            89.9802,
+            0
+         ],
+         "scale": [
+            20,
+            20,
+            20
+         ],
+         "sprite": {
+            "sheet": "Bibi",
+            "frame": 19,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "BibiSpeaks",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 30,
+            "rolloff": 1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "MizrachiHimself",
+         "uid": "e72dc35659d683e4",
+         "parent": "MizrachisRotator",
+         "position": [
+            0,
+            40,
+            -45
+         ],
+         "rotationInDegrees": [
+            90,
+            0,
+            0
+         ],
+         "scale": [
+            20,
+            15,
+            20
+         ],
+         "sprite": {
+            "sheet": "Mizrachi",
+            "frame": 9,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "MizrachiSpeaks",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 20,
+            "maxDistance": 60,
+            "rolloff": 0.1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "BaruchTheOneAndOnly",
+         "uid": "46565e5789998bb9",
+         "parent": "BaruchsRotator",
+         "position": [
+            0,
+            -40,
+            25
+         ],
+         "rotationInDegrees": [
+            -90,
+            0,
+            0
+         ],
+         "scale": [
+            20,
+            20,
+            20
+         ],
+         "sprite": {
+            "sheet": "Baruch",
+            "frame": 9,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "BaruchScreams",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 5,
+            "maxDistance": 30,
+            "rolloff": 0.6,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "MikeDontHurtMe",
+         "uid": "948cf3ea7f813e10",
+         "parent": "MikesRotator",
+         "position": [
+            11,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "sprite": {
+            "sheet": "MikeOHearn",
+            "frame": 9,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCamera",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "BabyDontHurtMe",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 20,
+            "rolloff": 1,
+            "falloff": "linear"
+         }
+      },
+      {
+         "id": "RicardoTheGoat",
+         "uid": "1e5a7041bf86a9e9",
+         "parent": "RicardosRotator",
+         "position": [
+            10,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            2,
+            2,
+            2
+         ],
+         "sprite": {
+            "sheet": "Ricardo",
+            "frame": 19,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCamera",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "UGotThat",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 30,
+            "rolloff": 1,
+            "falloff": "linear"
+         }
+      },
+      {
+         "id": "SkibidiDomDomYesYesYes",
+         "uid": "b63c1eaad3788102",
+         "parent": "SkibidiRotator",
+         "position": [
+            10,
+            -10,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            5,
+            5,
+            5
+         ],
+         "sprite": {
+            "sheet": "Skibidibop",
+            "frame": 9,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCamera",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "SkibidiYesYes",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 20,
+            "rolloff": 1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "Belly",
+         "uid": "955a2cfb02c13b0f",
+         "parent": "SkibidiDomDomYesYesYes",
+         "position": [
+            1,
+            3,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            0.5,
+            0.5,
+            0.5
+         ],
+         "sprite": {
+            "sheet": "Bellybop",
+            "frame": 9,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCamera",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "SkibidiYesYes",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 3,
+            "maxDistance": 30,
+            "rolloff": 1,
+            "falloff": "inverse"
+         }
+      },
+      {
+         "id": "PainHesitated",
+         "uid": "cf01165c63536393",
+         "parent": "PainRotator",
+         "position": [
+            10,
+            -10,
+            -15
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            3,
+            3,
+            3
+         ],
+         "sprite": {
+            "sheet": "Hesitated",
+            "frame": 19,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCamera",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         },
+         "audio": {
+            "sound": "Pain",
+            "volume": 1,
+            "pitch": 1,
+            "loop": true,
+            "playOnStart": true,
+            "spatial": true,
+            "minDistance": 10,
+            "maxDistance": 30,
+            "rolloff": 0.5,
+            "falloff": "inverse"
+         }
+      }
+   ],
+   "activeCamera": "PlayerCamera"
 }

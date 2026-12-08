@@ -18,15 +18,16 @@
    "entities": [
       {
          "id": "LaFemme center of rotation",
+         "uid": "731b2f46614046a0",
          "position": [
             0,
             1.6,
             7
          ],
          "rotationInDegrees": [
-            -180,
-            84.7754,
-            -180
+            180,
+            60.7754,
+            180
          ],
          "scale": [
             1,
@@ -44,6 +45,7 @@
       },
       {
          "id": "Player",
+         "uid": "c2e177a50cfe01ed",
          "parent": "LaFemme center of rotation",
          "position": [
             0,
@@ -68,6 +70,7 @@
       },
       {
          "id": "PlayerCamera",
+         "uid": "3d07d1f1b5eba748",
          "parent": "Player",
          "position": [
             0,
@@ -92,6 +95,7 @@
       },
       {
          "id": "LaFemme",
+         "uid": "33a6c9445920739a",
          "name": "La Femme (sings in 3D: walk away and she fades out)",
          "parent": "LaFemme center of rotation",
          "position": [
@@ -111,7 +115,7 @@
          ],
          "sprite": {
             "sheet": "LaFemme",
-            "frame": 303,
+            "frame": 15,
             "tint": [
                1,
                1,

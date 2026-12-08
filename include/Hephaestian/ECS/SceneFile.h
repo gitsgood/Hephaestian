@@ -152,6 +152,7 @@ struct SceneFileAudioListenerBlock
 struct SceneFileEntity
 {
 	std::string m_SceneIdentifier;							///< "id": unique within the scene
+	std::optional<std::string> m_StableIdentifierText;		///< "uid": the entity's permanent identity, 16 hex digits (see formatStableEntityIdentifier). Made when missing.
 	std::optional<std::string> m_DisplayName;				///< "name": defaults to the id
 	std::optional<std::string> m_ParentSceneIdentifier;		///< "parent": another entity's id
 
@@ -197,7 +198,10 @@ template <>
 struct glz::meta<Hephaestian::SceneFile::SceneFileAssetTable>
 {
 	using T = Hephaestian::SceneFile::SceneFileAssetTable;
-	static constexpr auto value = glz::object("models", &T::m_ModelPathsByName, "textures", &T::m_TexturePathsByName, "spriteSheets", &T::m_SpriteSheetPathsByName,
+	static constexpr auto value = glz::object(
+		"models", &T::m_ModelPathsByName,
+		"textures", &T::m_TexturePathsByName,
+		"spriteSheets", &T::m_SpriteSheetPathsByName,
 		"sounds", &T::m_SoundPathsByName);
 };
 
@@ -225,7 +229,9 @@ template <>
 struct glz::meta<Hephaestian::SceneFile::SceneFileConstantRotationBlock>
 {
 	using T = Hephaestian::SceneFile::SceneFileConstantRotationBlock;
-	static constexpr auto value = glz::object("axis", &T::m_RotationAxis, "degreesPerSecond", &T::m_RotationSpeedInDegreesPerSecond);
+	static constexpr auto value = glz::object(
+		"axis", &T::m_RotationAxis, 
+		"degreesPerSecond", &T::m_RotationSpeedInDegreesPerSecond);
 };
 
 template <>
@@ -279,6 +285,7 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileEntity>
 	using T = Hephaestian::SceneFile::SceneFileEntity;
 	static constexpr auto value = glz::object(
 		"id", &T::m_SceneIdentifier,
+		"uid", &T::m_StableIdentifierText,
 		"name", &T::m_DisplayName,
 		"parent", &T::m_ParentSceneIdentifier,
 		"position", &T::m_Position,

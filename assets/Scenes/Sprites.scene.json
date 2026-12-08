@@ -1,5 +1,6 @@
 {
    "assets": {
+      "models": {},
       "textures": {
          "HephaestosLogo": "resources/Hephaestos.png"
       },
@@ -8,119 +9,628 @@
          "LaFemme": "Sprites/LaFemme",
          "Ricardo": "Sprites/Ricardo",
          "Slime": "Sprites/Slime.spritesheet.json"
-      }
+      },
+      "sounds": {}
    },
-   "clearColour": [0.24, 0.28, 0.36],
+   "clearColour": [
+      0.24,
+      0.28,
+      0.36
+   ],
    "entities": [
       {
          "id": "Player",
-         "position": [0.4, 1.1, 7.5],
-         "rotationInDegrees": [-1, 0, 0],
-         "freeFlyController": {}
+         "uid": "b7a812ed2ae4b9a3",
+         "position": [
+            0.4,
+            1.1,
+            7.5
+         ],
+         "rotationInDegrees": [
+            -1,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "freeFlyController": {
+            "movementSpeed": 3,
+            "sprintMultiplier": 3,
+            "mouseSensitivity": 0.0025
+         }
       },
       {
          "id": "PlayerCamera",
+         "uid": "25dc2738d83039a3",
          "parent": "Player",
-         "camera": {}
+         "position": [
+            0,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "camera": {
+            "verticalFieldOfViewInDegrees": 60,
+            "nearClippingPlane": 0.1,
+            "farClippingPlane": 1000
+         }
       },
       {
          "id": "Crate",
-         "position": [1.6, 0.5, -0.8],
-         "rotationInDegrees": [0, 30, 0],
+         "uid": "6f29630fb4d00c15",
+         "position": [
+            1.6,
+            0.5,
+            -0.8
+         ],
+         "rotationInDegrees": [
+            0,
+            30,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
          "primitive": "cube",
          "texture": "HephaestosLogo"
       },
       {
          "id": "HoppingSlime",
-         "position": [0, 0, 0],
-         "scale": [1.5, 1.5, 1.5],
-         "sprite": { "sheet": "Slime", "billboard": "faceCameraUpright" },
-         "spriteAnimation": { "clip": "hop" }
+         "uid": "5257594658811625",
+         "position": [
+            0,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1.5,
+            1.5,
+            1.5
+         ],
+         "sprite": {
+            "sheet": "Slime",
+            "frame": 4,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCameraUpright",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "hop",
+            "speed": 1,
+            "playing": true
+         }
       },
       {
          "id": "IdleSlime",
+         "uid": "9c99ba44a4f31c09",
          "name": "Idle slime (flipped)",
-         "position": [-1.6, 0, 1],
-         "sprite": { "sheet": "Slime", "billboard": "faceCameraUpright", "flipX": true },
-         "spriteAnimation": { "clip": "idle" }
+         "position": [
+            -1.6,
+            0,
+            1
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "sprite": {
+            "sheet": "Slime",
+            "frame": 3,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCameraUpright",
+            "flipX": true,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "idle",
+            "speed": 1,
+            "playing": true
+         }
       },
       {
          "id": "BlueSlime",
+         "uid": "7fc4473f5817bdef",
          "name": "Blue slime (tinted, faster)",
-         "position": [1.5, 0, 1.4],
-         "sprite": { "sheet": "Slime", "billboard": "faceCameraUpright", "tint": [0.55, 0.75, 1.0] },
-         "spriteAnimation": { "clip": "idle", "speed": 1.6 }
+         "position": [
+            1.5,
+            0,
+            1.4
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "sprite": {
+            "sheet": "Slime",
+            "frame": 1,
+            "tint": [
+               0.55,
+               0.75,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCameraUpright",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "idle",
+            "speed": 1.6,
+            "playing": true
+         }
       },
       {
          "id": "LitSlime",
+         "uid": "eed80bb70c8f4ceb",
          "name": "Lit slime (slow hop)",
-         "position": [-3, 0, -1.5],
-         "scale": [2, 2, 2],
-         "sprite": { "sheet": "Slime", "billboard": "faceCameraUpright", "lit": true },
-         "spriteAnimation": { "clip": "hop", "speed": 0.5 }
+         "position": [
+            -3,
+            0,
+            -1.5
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            2,
+            2,
+            2
+         ],
+         "sprite": {
+            "sheet": "Slime",
+            "frame": 6,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCameraUpright",
+            "flipX": false,
+            "flipY": false,
+            "lit": true
+         },
+         "spriteAnimation": {
+            "clip": "hop",
+            "speed": 0.5,
+            "playing": true
+         }
       },
       {
          "id": "LandingSlime",
+         "uid": "13176c0e44dadcf7",
          "name": "Landing slime (plays once, then holds)",
-         "position": [3, 0, 1.5],
-         "sprite": { "sheet": "Slime", "billboard": "faceCameraUpright" },
-         "spriteAnimation": { "clip": "land" }
+         "position": [
+            3,
+            0,
+            1.5
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "sprite": {
+            "sheet": "Slime",
+            "frame": 0,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCameraUpright",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "land",
+            "speed": 1,
+            "playing": true
+         }
       },
       {
          "id": "SpinningSign",
+         "uid": "06639dd5fd9fed90",
          "name": "Spinning sign (no billboard, seen from both sides)",
-         "position": [3.2, 0, -2.5],
-         "scale": [1.5, 1.5, 1.5],
-         "sprite": { "sheet": "Slime", "frame": 2 },
-         "constantRotation": { "axis": [0, 1, 0], "degreesPerSecond": 60 }
+         "position": [
+            3.2,
+            0,
+            -2.5
+         ],
+         "rotationInDegrees": [
+            0,
+            33,
+            0
+         ],
+         "scale": [
+            1.5,
+            1.5,
+            1.5
+         ],
+         "constantRotation": {
+            "axis": [
+               0,
+               1,
+               0
+            ],
+            "degreesPerSecond": 60
+         },
+         "sprite": {
+            "sheet": "Slime",
+            "frame": 2,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "none",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         }
       },
       {
          "id": "FloatingSlime",
+         "uid": "d9a9b855aa8ac0c3",
          "name": "Floating slime (faces the camera fully, centre pivot)",
-         "position": [-0.6, 2.6, -2.5],
-         "scale": [2, 2, 2],
-         "sprite": { "sheet": "Slime", "billboard": "faceCamera", "pivot": [0.5, 0.5] },
-         "spriteAnimation": { "clip": "idle" }
+         "position": [
+            -0.6,
+            2.6,
+            -2.5
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            2,
+            2,
+            2
+         ],
+         "sprite": {
+            "sheet": "Slime",
+            "frame": 3,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0.5
+            ],
+            "billboard": "faceCamera",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "idle",
+            "speed": 1,
+            "playing": true
+         }
       },
       {
          "id": "CoinSpin",
-         "position": [-2, 1.3, -0.5],
-         "sprite": { "sheet": "Coin", "billboard": "faceCamera", "pivot": [0.5, 0.5] },
-         "spriteAnimation": { "clip": "spin" }
+         "uid": "fb5588766970ca81",
+         "position": [
+            -2,
+            1.3,
+            -0.5
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "sprite": {
+            "sheet": "Coin",
+            "frame": 6,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0.5
+            ],
+            "billboard": "faceCamera",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "spin",
+            "speed": 1,
+            "playing": true
+         }
       },
       {
          "id": "CoinSpinFast",
-         "position": [-1.2, 1.3, -0.5],
-         "sprite": { "sheet": "Coin", "billboard": "faceCamera", "pivot": [0.5, 0.5] },
-         "spriteAnimation": { "clip": "spin", "speed": 2 }
+         "uid": "d1166f45d61b906b",
+         "position": [
+            -1.2,
+            1.3,
+            -0.5
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "sprite": {
+            "sheet": "Coin",
+            "frame": 0,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0.5
+            ],
+            "billboard": "faceCamera",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "spin",
+            "speed": 2,
+            "playing": true
+         }
       },
       {
          "id": "CoinSpinBackwards",
-         "position": [-0.4, 1.3, -0.5],
-         "sprite": { "sheet": "Coin", "billboard": "faceCamera", "pivot": [0.5, 0.5] },
-         "spriteAnimation": { "clip": "spinBackwards" }
+         "uid": "de6389c8638abb3f",
+         "position": [
+            -0.4,
+            1.3,
+            -0.5
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "sprite": {
+            "sheet": "Coin",
+            "frame": 5,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0.5
+            ],
+            "billboard": "faceCamera",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "spinBackwards",
+            "speed": 1,
+            "playing": true
+         }
       },
       {
          "id": "CoinWobble",
-         "position": [0.4, 1.3, -0.5],
-         "sprite": { "sheet": "Coin", "billboard": "faceCamera", "pivot": [0.5, 0.5] },
-         "spriteAnimation": { "clip": "wobble" }
+         "uid": "29a5a7daf98fe4a0",
+         "position": [
+            0.4,
+            1.3,
+            -0.5
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "sprite": {
+            "sheet": "Coin",
+            "frame": 1,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0.5
+            ],
+            "billboard": "faceCamera",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "wobble",
+            "speed": 1,
+            "playing": true
+         }
       },
       {
          "id": "LaFemme",
+         "uid": "59772670ce72ee8c",
          "name": "La Femme (48 pages, additive)",
-         "position": [-6.5, 0, -4],
-         "scale": [1.6, 1.6, 1.6],
-         "sprite": { "sheet": "LaFemme", "billboard": "faceCameraUpright" },
-         "spriteAnimation": { "clip": "play" }
+         "position": [
+            -6.5,
+            0,
+            -4
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1.6,
+            1.6,
+            1.6
+         ],
+         "sprite": {
+            "sheet": "LaFemme",
+            "frame": 11,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCameraUpright",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         }
       },
       {
          "id": "Ricardo",
+         "uid": "5f7d95bead4f93ba",
          "name": "Ricardo (30 pages, opaque)",
-         "position": [4.5, 0, -4],
-         "scale": [2, 2, 2],
-         "sprite": { "sheet": "Ricardo", "billboard": "faceCameraUpright" },
-         "spriteAnimation": { "clip": "play" }
+         "position": [
+            4.5,
+            0,
+            -4
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            2,
+            2,
+            2
+         ],
+         "sprite": {
+            "sheet": "Ricardo",
+            "frame": 11,
+            "tint": [
+               1,
+               1,
+               1
+            ],
+            "pivot": [
+               0.5,
+               0
+            ],
+            "billboard": "faceCameraUpright",
+            "flipX": false,
+            "flipY": false,
+            "lit": false
+         },
+         "spriteAnimation": {
+            "clip": "play",
+            "speed": 1,
+            "playing": true
+         }
       }
    ],
    "activeCamera": "PlayerCamera"

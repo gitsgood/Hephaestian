@@ -5,45 +5,147 @@
          "Giraffe": "Textures/giraffe.jpg",
          "HephaestosLogo": "resources/Hephaestos.png",
          "Panda": "Textures/panda.jpg"
-      }
+      },
+      "spriteSheets": {},
+      "sounds": {}
    },
-   "clearColour": [0.08, 0.09, 0.12],
-   "lightPosition": [6, 10, 8],
-   "lightColour": [1, 0.95, 0.85],
+   "clearColour": [
+      0.08,
+      0.09,
+      0.12
+   ],
+   "lightPosition": [
+      6,
+      10,
+      8
+   ],
+   "lightColour": [
+      1,
+      0.95,
+      0.85
+   ],
    "entities": [
       {
          "id": "Player",
-         "position": [0, 2, 6],
-         "rotationInDegrees": [-12, 0, 0],
-         "freeFlyController": { "movementSpeed": 4 }
+         "uid": "58b70e6fca4f16d9",
+         "position": [
+            0,
+            2,
+            6
+         ],
+         "rotationInDegrees": [
+            -12,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "freeFlyController": {
+            "movementSpeed": 4,
+            "sprintMultiplier": 3,
+            "mouseSensitivity": 0.0025
+         }
       },
       {
          "id": "PlayerCamera",
+         "uid": "f7b94c629eb00ce8",
          "parent": "Player",
-         "camera": {}
+         "position": [
+            0,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "camera": {
+            "verticalFieldOfViewInDegrees": 60,
+            "nearClippingPlane": 0.1,
+            "farClippingPlane": 1000
+         }
       },
       {
          "id": "Floor",
+         "uid": "23eab3f76e96f215",
+         "position": [
+            0,
+            0.01,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            8,
+            1,
+            8
+         ],
          "primitive": "quad",
-         "texture": "Panda",
-         "position": [0, 0.01, 0],
-         "scale": [8, 1, 8]
+         "texture": "Panda"
       },
       {
          "id": "LogoCube",
+         "uid": "888a0970cedb094e",
          "name": "Spinning logo cube",
+         "position": [
+            0,
+            1.2,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            17.5,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
          "primitive": "cube",
          "texture": "HephaestosLogo",
-         "position": [0, 1.2, 0],
-         "constantRotation": { "axis": [0, 1, 0], "degreesPerSecond": 30 }
+         "constantRotation": {
+            "axis": [
+               0,
+               1,
+               0
+            ],
+            "degreesPerSecond": 30
+         }
       },
       {
          "id": "Moon",
+         "uid": "4b614dc06ac040ca",
          "parent": "LogoCube",
+         "position": [
+            1.5,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            0.5,
+            0.5,
+            0.5
+         ],
          "primitive": "sphere",
-         "texture": "Giraffe",
-         "position": [1.5, 0, 0],
-         "scale": [0.5, 0.5, 0.5]
+         "texture": "Giraffe"
       }
    ],
    "activeCamera": "PlayerCamera"

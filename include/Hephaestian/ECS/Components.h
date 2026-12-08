@@ -21,6 +21,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "Hephaestian/Audio/AudioEngine.h"
+#include "Hephaestian/ECS/StableEntityIdentifier.h"
 
 namespace Hephaestian::Assets { struct SpriteSheet; }
 
@@ -36,6 +37,17 @@ namespace Hephaestian::Components
 struct NameComponent
 {
 	std::string m_EntityName;	///< Doesn't have to be unique
+};
+
+/**
+ * @brief The entity's permanent identity (see StableEntityIdentifier). Every entity made by Scene::createEntity has one.
+ *
+ * Never change it, and never add it yourself: Scene::createEntity picks one that's unused, and the scene's lookup
+ * (Scene::findEntityByStableIdentifier) follows it being added and removed.
+ */
+struct StableIdentifierComponent
+{
+	StableEntityIdentifier m_Identifier;	///< Unique in the scene, saved as "uid"
 };
 
 /**

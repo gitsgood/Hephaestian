@@ -21,10 +21,32 @@
 namespace Hephaestian
 {
 
-entt::entity Scene::createEntity(std::string_view EntityName)
+Scene::Scene()
 {
+	// Whoever adds or removes the component (createEntity, destroyEntity, clear, the registry directly), the lookup follows
+	m_Registry.on_construct<Components::StableIdentifierComponent>().connect<&Scene::onStableIdentifierAdded>(*this);
+	m_Registry.on_destroy<Components::StableIdentifierComponent>().connect<&Scene::onStableIdentifierRemoved>(*this);
+}
+
+entt::entity Scene::createEntity(std::string_view EntityName, std::optional<StableEntityIdentifier> RequestedStableIdentifier)
+{
+	StableEntityIdentifier StableIdentifier{};
+	if (RequestedStableIdentifier.has_value() && RequestedStableIdentifier->isValid() && !m_EntitiesByStableIdentifier.contains(RequestedStableIdentifier->m_Value))
+	{
+		StableIdentifier = RequestedStableIdentifier.value();
+	}
+	else
+	{
+		if (RequestedStableIdentifier.has_value())
+		{
+			LOGW("Entity '{}': stable identifier {} is invalid or already used, giving it a new one.", EntityName, formatStableEntityIdentifier(RequestedStableIdentifier.value()));
+		}
+		StableIdentifier = generateUnusedStableIdentifier();
+	}
+
 	const entt::entity NewEntity = m_Registry.create();
 	m_Registry.emplace<Components::NameComponent>(NewEntity, std::string(EntityName));
+	m_Registry.emplace<Components::StableIdentifierComponent>(NewEntity, StableIdentifier);	// on_construct adds it to the lookup
 	m_Registry.emplace<Components::TransformComponent>(NewEntity);
 	m_Registry.emplace<Components::PreviousTransformComponent>(NewEntity);
 	m_Registry.emplace<Components::WorldTransformComponent>(NewEntity);
@@ -119,6 +141,22 @@ bool Scene::isEntityDescendantOf(entt::entity PossibleDescendantEntity, entt::en
 	return false;
 }
 
+entt::entity Scene::findEntityByStableIdentifier(StableEntityIdentifier StableIdentifier) const
+{
+	const auto FoundEntity = m_EntitiesByStableIdentifier.find(StableIdentifier.m_Value);
+	return (FoundEntity != m_EntitiesByStableIdentifier.end() && m_Registry.valid(FoundEntity->second)) ? FoundEntity->second : entt::null;
+}
+
+StableEntityIdentifier Scene::getStableIdentifierOfEntity(entt::entity Entity) const
+{
+	if (!m_Registry.valid(Entity))
+	{
+		return {};
+	}
+	const auto* StableIdentifierRecord = m_Registry.try_get<Components::StableIdentifierComponent>(Entity);
+	return StableIdentifierRecord != nullptr ? StableIdentifierRecord->m_Identifier : StableEntityIdentifier{};
+}
+
 bool Scene::setActiveCameraEntity(entt::entity NewActiveCameraEntity)
 {
 	if (!Systems::isEntityUsableAsCamera(m_Registry, NewActiveCameraEntity))
@@ -172,6 +210,39 @@ void Scene::onAudioSourceDestroyed(entt::registry& Registry, entt::entity Destro
 	if (m_AudioEngine != nullptr)
 	{
 		m_AudioEngine->stop(Registry.get<Components::AudioSourceComponent>(DestroyedEntity).m_Voice);
+	}
+}
+
+StableEntityIdentifier Scene::generateUnusedStableIdentifier()
+{
+	// A collision is astronomically unlikely with 64 bits, but checking costs one lookup, so never assume
+	StableEntityIdentifier NewStableIdentifier{};
+	do
+	{
+		NewStableIdentifier.m_Value = m_StableIdentifierGenerator();
+	} while (!NewStableIdentifier.isValid() || m_EntitiesByStableIdentifier.contains(NewStableIdentifier.m_Value));
+	return NewStableIdentifier;
+}
+
+void Scene::onStableIdentifierAdded(entt::registry& Registry, entt::entity AddedEntity)
+{
+	const StableEntityIdentifier AddedStableIdentifier = Registry.get<Components::StableIdentifierComponent>(AddedEntity).m_Identifier;
+	// emplace refuses an existing key: only possible if someone added the component by hand with a used value
+	if (!m_EntitiesByStableIdentifier.emplace(AddedStableIdentifier.m_Value, AddedEntity).second)
+	{
+		LOGE("Stable identifier {} is already used by another entity: lookups keep finding the first one. Use Scene::createEntity, which never repeats one.",
+			formatStableEntityIdentifier(AddedStableIdentifier));
+	}
+}
+
+void Scene::onStableIdentifierRemoved(entt::registry& Registry, entt::entity RemovedEntity)
+{
+	const StableEntityIdentifier RemovedStableIdentifier = Registry.get<Components::StableIdentifierComponent>(RemovedEntity).m_Identifier;
+	// Only if it really points at this entity (a refused duplicate, see above, never made it into the lookup)
+	if (const auto FoundEntity = m_EntitiesByStableIdentifier.find(RemovedStableIdentifier.m_Value);
+		FoundEntity != m_EntitiesByStableIdentifier.end() && FoundEntity->second == RemovedEntity)
+	{
+		m_EntitiesByStableIdentifier.erase(FoundEntity);
 	}
 }
 

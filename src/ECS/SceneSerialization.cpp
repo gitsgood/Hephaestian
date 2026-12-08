@@ -18,6 +18,7 @@
 #include "Hephaestian/Assets/AssetLibrary.h"
 #include "Hephaestian/Core/HashMap.h"
 #include "Hephaestian/ECS/Components.h"
+#include "Hephaestian/ECS/StableEntityIdentifier.h"
 #include "Hephaestian/ECS/Systems/SpriteSystems.h"
 #include "Hephaestian/Settings/HephaestianSettings.h"
 
@@ -206,7 +207,18 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 			continue;
 		}
 
-		const entt::entity NewEntity = createEntity(EntityDescription.m_DisplayName.value_or(SceneIdentifier));
+		// Its permanent identity, if the file has one. Missing (an older file) or unreadable: createEntity makes a new
+		// one, which this file keeps once the scene is saved.
+		std::optional<StableEntityIdentifier> StableIdentifierFromFile;
+		if (EntityDescription.m_StableIdentifierText.has_value())
+		{
+			StableIdentifierFromFile = parseStableEntityIdentifier(EntityDescription.m_StableIdentifierText.value());
+			if (!StableIdentifierFromFile.has_value())
+			{
+				LOGW("Scene {}: entity '{}' has an unreadable uid '{}', giving it a new one.", SceneFilePath.filename().string(), SceneIdentifier, EntityDescription.m_StableIdentifierText.value());
+			}
+		}
+		const entt::entity NewEntity = createEntity(EntityDescription.m_DisplayName.value_or(SceneIdentifier), StableIdentifierFromFile);
 		EntitiesBySceneIdentifier.emplace(SceneIdentifier, NewEntity);
 
 		auto& NewEntityTransform = m_Registry.get<Components::TransformComponent>(NewEntity);
@@ -498,6 +510,11 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 	{
 		SceneFile::SceneFileEntity EntityDescription{};
 		EntityDescription.m_SceneIdentifier = SceneIdentifiersByEntity.at(CurrentEntity);
+
+		if (const StableEntityIdentifier StableIdentifier = getStableIdentifierOfEntity(CurrentEntity); StableIdentifier.isValid())
+		{
+			EntityDescription.m_StableIdentifierText = formatStableEntityIdentifier(StableIdentifier);
+		}
 
 		const std::string& EntityName = m_Registry.get<Components::NameComponent>(CurrentEntity).m_EntityName;
 		if (EntityName != EntityDescription.m_SceneIdentifier)

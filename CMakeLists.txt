@@ -74,6 +74,9 @@ set(SOURCES
     src/main.cpp
     include/Hephaestian/Core/AssetPaths.h                       src/Core/AssetPaths.cpp
     include/Hephaestian/Input/InputManager.h                    src/Input/InputManager.cpp
+    include/Hephaestian/Input/KeyNames.h                        src/Input/KeyNames.cpp
+    include/Hephaestian/Input/PlayerInputCommand.h
+    include/Hephaestian/Input/PlayerInputCommandBuilder.h       src/Input/PlayerInputCommandBuilder.cpp
     include/Hephaestian/ECS/Components.h
     include/Hephaestian/ECS/Scene.h                             src/ECS/Scene.cpp
     include/Hephaestian/ECS/SceneFile.h                         src/ECS/SceneSerialization.cpp
@@ -83,6 +86,7 @@ set(SOURCES
     include/Hephaestian/ECS/Systems/MovementSystems.h           src/ECS/Systems/MovementSystems.cpp
     include/Hephaestian/ECS/Systems/CameraSystem.h              src/ECS/Systems/CameraSystem.cpp
     include/Hephaestian/ECS/Systems/RenderSystem.h              src/ECS/Systems/RenderSystem.cpp
+    include/Hephaestian/ECS/StableEntityIdentifier.h
     include/Hephaestian/ECS/Systems/SpriteSystems.h             src/ECS/Systems/SpriteSystems.cpp
     include/Hephaestian/ECS/Systems/AudioSystems.h              src/ECS/Systems/AudioSystems.cpp
     include/Hephaestian/Audio/AudioEngine.h                      src/Audio/AudioEngine.cpp
@@ -91,9 +95,6 @@ set(SOURCES
     include/Hephaestian/Settings/HephaestianSettings.h          src/Settings/HephaestianSettings.cpp
     include/Hephaestian/Settings/HephaestianSettingsManager.h   src/Settings/HephaestianSettingsManager.cpp
     include/Hephaestian/UI/HephaestianSettingsWidget.h          src/UI/HephaestianSettingsWidget.cpp
-    include/Hephaestian/Input/PlayerInputCommand.h
-    include/Hephaestian/Input/PlayerInputCommandBuilder.h       src/Input/PlayerInputCommandBuilder.cpp
-    include/Hephaestian/Input/KeyNames.h                        src/Input/KeyNames.cpp
 )
 
 # Define your executable using the SOURCES variable

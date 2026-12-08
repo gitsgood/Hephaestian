@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,7 +19,9 @@
 #include <Vulkanised/VulkanRenderer.h>
 
 #include "Hephaestian/Audio/AudioEngine.h"
+#include "Hephaestian/Core/HashMap.h"
 #include "Hephaestian/ECS/SceneFile.h"
+#include "Hephaestian/ECS/StableEntityIdentifier.h"
 #include "Hephaestian/Input/PlayerInputCommand.h"
 
 /**
@@ -65,13 +68,23 @@ struct SceneEnvironmentOverrides
 class Scene
 {
 public:
+	/** @brief Connects the registry signals that keep the stable identifier lookup up to date. */
+	Scene();
+	// The registry's signals point at this Scene: a copy or a moved-from Scene would leave them pointing at the wrong one
+	Scene(const Scene&) = delete;
+	Scene& operator=(const Scene&) = delete;
+	Scene(Scene&&) = delete;
+	Scene& operator=(Scene&&) = delete;
+
 	/**
-	 * @brief Makes an entity with a NameComponent, a TransformComponent, and the components the transform systems need
-	 * (PreviousTransformComponent, WorldTransformComponent, RenderTransformComponent).
+	 * @brief Makes an entity with a NameComponent, a StableIdentifierComponent, a TransformComponent, and the components
+	 * the transform systems need (PreviousTransformComponent, WorldTransformComponent, RenderTransformComponent).
 	 * @param EntityName Its name (doesn't have to be unique).
+	 * @param RequestedStableIdentifier The identity it must have (from a scene file, or later from the server). If it's
+	 * invalid or already used, a new one is picked and a warning logged. Leave it out for a brand new entity.
 	 * @return The new entity, at the origin.
 	 */
-	[[nodiscard]] entt::entity createEntity(std::string_view EntityName = "Unnamed Entity");
+	[[nodiscard]] entt::entity createEntity(std::string_view EntityName = "Unnamed Entity", std::optional<StableEntityIdentifier> RequestedStableIdentifier = std::nullopt);
 
 	/**
 	 * @brief Destroys an entity, and everything parented to it (all the way down), so nothing is left pointing at a dead
@@ -107,6 +120,20 @@ public:
 	 * @return True if following parents up from the first reaches the second.
 	 */
 	[[nodiscard]] bool isEntityDescendantOf(entt::entity PossibleDescendantEntity, entt::entity PossibleAncestorEntity) const;
+
+	// - Stable identifiers
+	/**
+	 * @brief The entity with a given permanent identity.
+	 * @param StableIdentifier Its identifier (from a scene file, a saved game, a network message, a script...).
+	 * @return The entity, or entt::null if no entity in the scene has it.
+	 */
+	[[nodiscard]] entt::entity findEntityByStableIdentifier(StableEntityIdentifier StableIdentifier) const;
+	/**
+	 * @brief An entity's permanent identity.
+	 * @param Entity The entity.
+	 * @return Its identifier, or an invalid one (0) if it has none or doesn't exist.
+	 */
+	[[nodiscard]] StableEntityIdentifier getStableIdentifierOfEntity(entt::entity Entity) const;
 
 	// - Camera
 	/**
@@ -249,6 +276,12 @@ public:
 	[[nodiscard]] std::uint64_t getCurrentSimulationTickNumber() const noexcept { return m_CurrentSimulationTickNumber; }
 
 private:
+	/// Stable identifier value -> entity. Declared BEFORE m_Registry so it's destroyed AFTER it: nothing the registry
+	/// does while being destroyed can reach a lookup that's already gone
+	HashMap<std::uint64_t, entt::entity> m_EntitiesByStableIdentifier;
+	/// Picks new stable identifiers (seeded from the operating system's randomness: different every run)
+	std::mt19937_64 m_StableIdentifierGenerator{ (static_cast<std::uint64_t>(std::random_device{}()) << 32) | std::random_device{}() };
+
 	entt::registry m_Registry;							///< Every entity and component
 	entt::entity m_ActiveCameraEntity{ entt::null };	///< See setActiveCameraEntity
 	bool m_HasWarnedAboutMissingActiveCamera{ false };	///< So a missing camera is warned about once
@@ -275,6 +308,24 @@ private:
 	 * @param DestroyedEntity The entity losing its AudioSourceComponent.
 	 */
 	void onAudioSourceDestroyed(entt::registry& Registry, entt::entity DestroyedEntity);
+
+	/**
+	 * @brief A stable identifier no entity in the scene has (never 0).
+	 * @return The new identifier.
+	 */
+	[[nodiscard]] StableEntityIdentifier generateUnusedStableIdentifier();
+	/**
+	 * @brief EnTT's on_construct hook for StableIdentifierComponent: adds the entity to the lookup.
+	 * @param Registry The registry the component was added in.
+	 * @param AddedEntity The entity that got it.
+	 */
+	void onStableIdentifierAdded(entt::registry& Registry, entt::entity AddedEntity);
+	/**
+	 * @brief EnTT's on_destroy hook for StableIdentifierComponent: removes the entity from the lookup.
+	 * @param Registry The registry the component is leaving.
+	 * @param RemovedEntity The entity losing it.
+	 */
+	void onStableIdentifierRemoved(entt::registry& Registry, entt::entity RemovedEntity);
 };
 
 }

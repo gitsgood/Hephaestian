@@ -4,27 +4,99 @@
          "QuarryScan": "Models/laz_mesh.obj",
          "mushroom skibidi": "Models/animated_model.glb"
       },
-      "textures": {}
+      "textures": {},
+      "spriteSheets": {},
+      "sounds": {}
    },
    "entities": [
       {
          "id": "Player",
-         "position": [0, 1.7, 3],
-         "freeFlyController": { "movementSpeed": 3, "sprintMultiplier": 5, "mouseSensitivity": 0.0025 }
+         "uid": "a68c87852665e9ca",
+         "position": [
+            0,
+            1.7,
+            3
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "freeFlyController": {
+            "movementSpeed": 3,
+            "sprintMultiplier": 5,
+            "mouseSensitivity": 0.0025
+         }
       },
       {
          "id": "PlayerCamera",
+         "uid": "254b59c5d99f7666",
          "parent": "Player",
-         "camera": { "verticalFieldOfViewInDegrees": 60, "nearClippingPlane": 0.1, "farClippingPlane": 1000 }
+         "position": [
+            0,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
+         "camera": {
+            "verticalFieldOfViewInDegrees": 60,
+            "nearClippingPlane": 0.1,
+            "farClippingPlane": 1000
+         }
       },
       {
          "id": "QuarryScan",
+         "uid": "f9408dac1f751693",
+         "position": [
+            0,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            1,
+            1,
+            1
+         ],
          "model": "QuarryScan"
       },
       {
          "id": "mushroom",
-         "model": "mushroom skibidi",
-         "scale": [5,5,5]
+         "uid": "d36daa1743734cc0",
+         "position": [
+            0,
+            0,
+            0
+         ],
+         "rotationInDegrees": [
+            0,
+            0,
+            0
+         ],
+         "scale": [
+            5,
+            5,
+            5
+         ],
+         "model": "mushroom skibidi"
       }
    ],
    "activeCamera": "PlayerCamera"
