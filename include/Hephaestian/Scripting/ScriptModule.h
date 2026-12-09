@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
- // WAMR's handle types, so this header doesn't need wasm_export.h (same names as there: they're the same types)
+// WAMR's handle types, so this header doesn't need wasm_export.h (same names as there: they're the same types)
 using wasm_module_t = struct WASMModuleCommon*;
 using wasm_module_inst_t = struct WASMModuleInstanceCommon*;
 using wasm_exec_env_t = struct WASMExecEnv*;
@@ -76,7 +76,7 @@ public:
 
 	/**
 	 * @brief The script's name in the log: its file name without the extension.
-	 * @return "HelloRust" for Scripts/HelloRust.wasm.
+	 * @return "HelloRust" for Scripts/hello_rust.wasm.
 	 */
 	[[nodiscard]] std::string_view getScriptName() const noexcept { return m_ScriptName; }
 

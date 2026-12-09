@@ -244,7 +244,6 @@ auto main(int ArgumentCount, char** Arguments) -> int
 		const double SimulationTickDurationInSeconds = SettingsManager.getCurrentSettings().getSimulationTickDurationInSeconds();
 		LastFrameTimeInSeconds = CurrentFrameTimeInSeconds;
 
-
 		// TEMPORARY (Step D): hot reload. A reloaded script starts over, so it gets its onStart again.
 		if (CurrentFrameTimeInSeconds >= NextScriptReloadCheckTimeInSeconds)
 		{

@@ -9,7 +9,14 @@ set(WAMR_BUILD_PLATFORM "windows")
 if (NOT WIN32)
     string(TOLOWER "${CMAKE_SYSTEM_NAME}" WAMR_BUILD_PLATFORM)	# "linux", "darwin"
 endif()
-if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
+# The architecture being built for: on macOS that's CMAKE_OSX_ARCHITECTURES when set (Rosetta, Intel builds on Apple
+# Silicon), not the machine running CMake. One architecture at a time: WAMR can't do universal (arm64 + x86_64) builds here.
+if (APPLE AND CMAKE_OSX_ARCHITECTURES)
+    set(HEPHAESTIAN_WAMR_ARCHITECTURE "${CMAKE_OSX_ARCHITECTURES}")
+else()
+    set(HEPHAESTIAN_WAMR_ARCHITECTURE "${CMAKE_SYSTEM_PROCESSOR}")
+endif()
+if (HEPHAESTIAN_WAMR_ARCHITECTURE MATCHES "^(arm64|aarch64|ARM64)$")
     set(WAMR_BUILD_TARGET "AARCH64")
 else()
     set(WAMR_BUILD_TARGET "X86_64")
@@ -35,4 +42,6 @@ target_include_directories(wamr SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/cor
 target_compile_definitions(wamr INTERFACE WASM_RUNTIME_API_EXTERN=)
 if (WIN32)
     target_link_libraries(wamr PUBLIC ntdll)
+elseif (NOT APPLE)
+    target_link_libraries(wamr PUBLIC m dl pthread)	# Linux (macOS has these inside its system library)
 endif()
