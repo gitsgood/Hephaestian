@@ -12,6 +12,7 @@
 
 #include "Hephaestian/Assets/AssetLibrary.h"
 #include "Hephaestian/Core/AssetPaths.h"
+#include "Hephaestian/Input/InputActionTable.h"
 #include "Hephaestian/Input/InputManager.h"
 #include "Hephaestian/Input/PlayerInputCommandBuilder.h"
 #include "Hephaestian/ECS/ComponentDescription.h"
@@ -177,8 +178,14 @@ auto main(int ArgumentCount, char** Arguments) -> int
 		LOGE("The startup scene couldn't be loaded: pick one in the settings window.");
 	}
 
+	// The game's input actions, from a file rather than engine code. Every machine loads the same file, so an action's
+	// bit in a command means the same thing everywhere.
+	InputActionTable InputActions;
+	InputActions.loadFromJsonFile(resolveAssetPath("InputActions.json"));
+	GameScene.setInputActionTable(InputActions);
+
 	// This machine's player: keys -> actions -> one command per tick (bindings live here, not on the entities)
-	PlayerInputCommandBuilder LocalPlayerInputCommandBuilder;
+	PlayerInputCommandBuilder LocalPlayerInputCommandBuilder(InputActions);
 	// Key bindings follow the settings: startup, the settings window, or the JSON edited while the game runs
 	const SettingsChangeSubscription KeyBindingsSubscription = SettingsManager.subscribeToSettingsChanges(
 		[&LocalPlayerInputCommandBuilder](const HephaestianSettings& NewSettings, const HephaestianSettings&)

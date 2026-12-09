@@ -1,0 +1,13 @@
+{
+   "actions": [
+      { "name": "moveForward", "displayName": "Move forward", "defaultKey": "W" },
+      { "name": "moveBackward", "displayName": "Move backward", "defaultKey": "S" },
+      { "name": "moveLeft", "displayName": "Move left", "defaultKey": "A" },
+      { "name": "moveRight", "displayName": "Move right", "defaultKey": "D" },
+      { "name": "moveUp", "displayName": "Move up", "defaultKey": "E" },
+      { "name": "moveDown", "displayName": "Move down", "defaultKey": "Q" },
+      { "name": "rollCounterClockwise", "displayName": "Roll counter-clockwise", "defaultKey": "Z" },
+      { "name": "rollClockwise", "displayName": "Roll clockwise", "defaultKey": "X" },
+      { "name": "sprint", "displayName": "Sprint", "defaultKey": "LeftShift" }
+   ]
+}

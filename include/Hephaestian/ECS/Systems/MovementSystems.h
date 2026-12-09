@@ -10,6 +10,7 @@
 
 #include <entt/entt.hpp>
 
+#include "Hephaestian/Input/InputActionTable.h"
 #include "Hephaestian/Input/PlayerInputCommand.h"
 
 namespace Hephaestian::Systems
@@ -39,13 +40,40 @@ enum class CameraControlScheme
 [[nodiscard]] std::string_view getCameraControlSchemeName(CameraControlScheme ControlScheme) noexcept;
 
 /**
+ * @brief The input actions the free-fly controller reacts to, looked up once by name.
+ *
+ * An action the input actions file doesn't have is c_NoInputAction: never held, so that movement simply doesn't happen.
+ */
+struct FreeFlyInputActions
+{
+	InputActionIndex m_MoveForward{ c_NoInputAction };				///< "moveForward"
+	InputActionIndex m_MoveBackward{ c_NoInputAction };				///< "moveBackward"
+	InputActionIndex m_MoveLeft{ c_NoInputAction };					///< "moveLeft"
+	InputActionIndex m_MoveRight{ c_NoInputAction };				///< "moveRight"
+	InputActionIndex m_MoveUp{ c_NoInputAction };					///< "moveUp"
+	InputActionIndex m_MoveDown{ c_NoInputAction };					///< "moveDown"
+	InputActionIndex m_RollCounterClockwise{ c_NoInputAction };		///< "rollCounterClockwise"
+	InputActionIndex m_RollClockwise{ c_NoInputAction };			///< "rollClockwise"
+	InputActionIndex m_Sprint{ c_NoInputAction };					///< "sprint"
+};
+
+/**
+ * @brief Looks up the free-fly controller's actions by name (once, not every tick). A missing one is logged.
+ * @param InputActions The game's input actions.
+ * @return Their indices.
+ */
+[[nodiscard]] FreeFlyInputActions resolveFreeFlyInputActions(const InputActionTable& InputActions);
+
+/**
  * @brief Moves and rotates every entity with a FreeFlyMovementControllerComponent from a player's command.
  * @param Registry The scene's entities.
- * @param PlayerCommand What the player wants this tick (actions held, mouse movement since the last tick).
+ * @param PlayerCommand What the local player wants this tick.
+ * @param Actions Which actions move, roll and sprint (from resolveFreeFlyInputActions).
  * @param ControlScheme How to turn (see CameraControlScheme).
  * @param DeltaTimeInSeconds How long one simulation tick lasts.
  */
-void updateFreeFlyMovementControllers(entt::registry& Registry, const PlayerInputCommand& PlayerCommand, CameraControlScheme ControlScheme, float DeltaTimeInSeconds);
+void updateFreeFlyMovementControllers(entt::registry& Registry, const PlayerInputCommand& PlayerCommand, const FreeFlyInputActions& Actions,
+	CameraControlScheme ControlScheme, float DeltaTimeInSeconds);
 
 /**
  * @brief Spins every entity with a ConstantRotationComponent.

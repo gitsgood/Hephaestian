@@ -386,6 +386,8 @@ void HephaestianSettingsWidget::drawKeyBindingsSection()
 		return;
 	}
 
+	const std::vector<InputActionDefinition>& InputActions = m_LocalPlayerInputCommandBuilder.getInputActionTable().getActions();
+
 	// 1. WAITING FOR A KEY: the first nameable key pressed this frame becomes the binding. Escape cancels; F12 stays the
 	//    screenshot key (main.cpp), so it can't be taken.
 	if (m_ActionWaitingForKey.has_value())
@@ -409,7 +411,7 @@ void HephaestianSettingsWidget::drawKeyBindingsSection()
 				}
 
 				// Copied into the lambda: the settings manager may run it later (if it's busy notifying subscribers)
-				const std::string ActionName{ getInputActionName(m_ActionWaitingForKey.value()) };
+				const std::string ActionName = InputActions[m_ActionWaitingForKey.value()].m_ActionName;
 				m_SettingsManager.modifySettings([ActionName, KeyName](HephaestianSettings& Settings) { Settings.m_KeyBindingsByActionName[ActionName] = KeyName; });
 				m_ActionWaitingForKey.reset();
 				break;
@@ -420,47 +422,47 @@ void HephaestianSettingsWidget::drawKeyBindingsSection()
 	// 2. ONE ROW PER ACTION: its name, its key (click to change), a warning if another action has the same key, and a
 	//    reset when the player changed it
 	const HephaestianSettings& CurrentSettings = m_SettingsManager.getCurrentSettings();
-	for (std::size_t ActionIndex = 0; ActionIndex < c_InputActionCount; ++ActionIndex)
+	for (std::size_t ActionIndex = 0; ActionIndex < InputActions.size(); ++ActionIndex)
 	{
-		const InputAction Action = static_cast<InputAction>(ActionIndex);
-		const std::string ActionName{ getInputActionName(Action) };
-		const int BoundGlfwKeyCode = m_LocalPlayerInputCommandBuilder.getKeyForAction(Action);
+		const InputActionDefinition& Action = InputActions[ActionIndex];
+		const InputActionIndex CurrentActionIndex = static_cast<InputActionIndex>(ActionIndex);
+		const int BoundGlfwKeyCode = m_LocalPlayerInputCommandBuilder.getKeyForAction(CurrentActionIndex);
+		const bool IsBound = BoundGlfwKeyCode != GLFW_KEY_UNKNOWN;
 
 		ImGui::PushID(static_cast<int>(ActionIndex));	// Every row has buttons with the same labels: ImGui needs them told apart
 
 		ImGui::AlignTextToFramePadding();
-		ImGui::TextUnformatted(getInputActionDisplayName(Action).data());
+		ImGui::TextUnformatted(Action.m_DisplayName.c_str());
 		ImGui::SameLine(c_KeyBindingButtonOffsetInPixels);
 
-		const bool IsWaitingForThisAction = m_ActionWaitingForKey == Action;
-		const std::string KeyButtonLabel = IsWaitingForThisAction ? std::string("Press a key (Esc cancels)") : getKeyName(BoundGlfwKeyCode);
+		const bool IsWaitingForThisAction = m_ActionWaitingForKey == CurrentActionIndex;
+		const std::string KeyButtonLabel = IsWaitingForThisAction ? std::string("Press a key (Esc cancels)") : (IsBound ? getKeyName(BoundGlfwKeyCode) : std::string("(unbound)"));
 		if (ImGui::Button(KeyButtonLabel.c_str(), ImVec2(c_KeyBindingButtonWidthInPixels, 0.0f)))
 		{
-			m_ActionWaitingForKey = Action;
+			m_ActionWaitingForKey = CurrentActionIndex;
 		}
 
-		// The same key on two actions makes both trigger together: allowed, but worth pointing out
-		for (std::size_t OtherActionIndex = 0; OtherActionIndex < c_InputActionCount; ++OtherActionIndex)
+		// The same key on two actions makes both trigger together: allowed, but worth pointing out (two unbound ones aren't a clash)
+		for (std::size_t OtherActionIndex = 0; IsBound && OtherActionIndex < InputActions.size(); ++OtherActionIndex)
 		{
-			const InputAction OtherAction = static_cast<InputAction>(OtherActionIndex);
-			if (OtherAction != Action && m_LocalPlayerInputCommandBuilder.getKeyForAction(OtherAction) == BoundGlfwKeyCode)
+			if (OtherActionIndex != ActionIndex && m_LocalPlayerInputCommandBuilder.getKeyForAction(static_cast<InputActionIndex>(OtherActionIndex)) == BoundGlfwKeyCode)
 			{
 				ImGui::SameLine();
 				ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "(!)");
 				if (ImGui::IsItemHovered())
 				{
-					ImGui::SetTooltip("Also bound to %s", getInputActionDisplayName(OtherAction).data());
+					ImGui::SetTooltip("Also bound to %s", InputActions[OtherActionIndex].m_DisplayName.c_str());
 				}
 				break;
 			}
 		}
 
-		if (CurrentSettings.m_KeyBindingsByActionName.contains(ActionName))
+		if (CurrentSettings.m_KeyBindingsByActionName.contains(Action.m_ActionName))
 		{
 			ImGui::SameLine();
 			if (ImGui::SmallButton("Reset"))
 			{
-				m_SettingsManager.modifySettings([ActionName](HephaestianSettings& Settings) { Settings.m_KeyBindingsByActionName.erase(ActionName); });
+				m_SettingsManager.modifySettings([ActionName = Action.m_ActionName](HephaestianSettings& Settings) { Settings.m_KeyBindingsByActionName.erase(ActionName); });
 			}
 		}
 

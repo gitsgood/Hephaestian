@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "Hephaestian/ECS/Components.h"
+#include <Vulkanised/Logger.h>
 
 namespace Hephaestian::Systems
 {
@@ -92,7 +93,33 @@ std::string_view getCameraControlSchemeName(CameraControlScheme ControlScheme) n
 	}
 }
 
-void updateFreeFlyMovementControllers(entt::registry& Registry, const PlayerInputCommand& PlayerCommand, CameraControlScheme ControlScheme, float DeltaTimeInSeconds)
+FreeFlyInputActions resolveFreeFlyInputActions(const InputActionTable& InputActions)
+{
+	const auto FindActionAndWarnIfMissing = [&InputActions](std::string_view ActionName) -> InputActionIndex
+		{
+			const InputActionIndex FoundActionIndex = InputActions.findActionIndex(ActionName);
+			if (FoundActionIndex == c_NoInputAction)
+			{
+				LOGW("Free-fly controller: the input actions have no '{}', that movement won't happen.", ActionName);
+			}
+			return FoundActionIndex;
+		};
+
+	FreeFlyInputActions ResolvedActions{};
+	ResolvedActions.m_MoveForward = FindActionAndWarnIfMissing("moveForward");
+	ResolvedActions.m_MoveBackward = FindActionAndWarnIfMissing("moveBackward");
+	ResolvedActions.m_MoveLeft = FindActionAndWarnIfMissing("moveLeft");
+	ResolvedActions.m_MoveRight = FindActionAndWarnIfMissing("moveRight");
+	ResolvedActions.m_MoveUp = FindActionAndWarnIfMissing("moveUp");
+	ResolvedActions.m_MoveDown = FindActionAndWarnIfMissing("moveDown");
+	ResolvedActions.m_RollCounterClockwise = FindActionAndWarnIfMissing("rollCounterClockwise");
+	ResolvedActions.m_RollClockwise = FindActionAndWarnIfMissing("rollClockwise");
+	ResolvedActions.m_Sprint = FindActionAndWarnIfMissing("sprint");
+	return ResolvedActions;
+}
+
+void updateFreeFlyMovementControllers(entt::registry& Registry, const PlayerInputCommand& PlayerCommand, const FreeFlyInputActions& Actions,
+	CameraControlScheme ControlScheme, float DeltaTimeInSeconds)
 {
 	auto EntitiesWithFreeFlyControllers = Registry.view<Components::TransformComponent, const Components::FreeFlyMovementControllerComponent>();
 
@@ -104,7 +131,7 @@ void updateFreeFlyMovementControllers(entt::registry& Registry, const PlayerInpu
 		const bool HasMouseLookMoved = IsAllowedToLookAround && (LookDeltaInPixels.x != 0.0f || LookDeltaInPixels.y != 0.0f);
 
 		// +1 counter-clockwise, -1 clockwise, 0 for neither (or both)
-		const float RequestedRollDirection = PlayerCommand.getActionAxis(InputAction::RollCounterClockwise, InputAction::RollClockwise);
+		const float RequestedRollDirection = PlayerCommand.getActionAxis(Actions.m_RollCounterClockwise, Actions.m_RollClockwise);
 
 		// The same turn for both modes; they only differ in how it's applied
 		const float YawChangeInRadians = HasMouseLookMoved ? -LookDeltaInPixels.x * Controller.m_MouseLookSensitivityInRadiansPerPixel : 0.0f;
@@ -140,15 +167,15 @@ void updateFreeFlyMovementControllers(entt::registry& Registry, const PlayerInpu
 
 		// Each axis is +1, -1 or 0, so this is the sum of the held directions, like the six ifs it replaces
 		const glm::vec3 RequestedMovementDirection =
-			ForwardDirection * PlayerCommand.getActionAxis(InputAction::MoveForward, InputAction::MoveBackward) +
-			RightDirection * PlayerCommand.getActionAxis(InputAction::MoveRight, InputAction::MoveLeft) +
-			UpDirection * PlayerCommand.getActionAxis(InputAction::MoveUp, InputAction::MoveDown);
+			ForwardDirection * PlayerCommand.getActionAxis(Actions.m_MoveForward, Actions.m_MoveBackward) +
+			RightDirection * PlayerCommand.getActionAxis(Actions.m_MoveRight, Actions.m_MoveLeft) +
+			UpDirection * PlayerCommand.getActionAxis(Actions.m_MoveUp, Actions.m_MoveDown);
 
 		// Normalise so going diagonally isn't faster than going straight
 		const float RequestedMovementLength = glm::length(RequestedMovementDirection);
 		if (RequestedMovementLength > 0.0001f)
 		{
-			const float SpeedMultiplier = PlayerCommand.isActionHeld(InputAction::Sprint) ? Controller.m_SprintMovementSpeedMultiplier : 1.0f;
+			const float SpeedMultiplier = PlayerCommand.isActionHeld(Actions.m_Sprint) ? Controller.m_SprintMovementSpeedMultiplier : 1.0f;
 			const float DistanceToTravelThisTick = Controller.m_MovementSpeedInUnitsPerSecond * SpeedMultiplier * DeltaTimeInSeconds;
 			Transform.m_LocalPosition += (RequestedMovementDirection / RequestedMovementLength) * DistanceToTravelThisTick;
 		}

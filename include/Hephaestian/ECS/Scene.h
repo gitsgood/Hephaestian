@@ -22,6 +22,8 @@
 #include "Hephaestian/Core/HashMap.h"
 #include "Hephaestian/ECS/SceneFile.h"
 #include "Hephaestian/ECS/StableEntityIdentifier.h"
+#include "Hephaestian/ECS/Systems/MovementSystems.h"
+#include "Hephaestian/Input/InputActionTable.h"
 #include "Hephaestian/Input/PlayerInputCommand.h"
 
 /**
@@ -215,6 +217,13 @@ public:
 	 */
 	[[nodiscard]] Audio::AudioEngine* getAudioEngine() const noexcept { return m_AudioEngine; }
 
+	/**
+	 * @brief Looks up the input actions the scene's systems react to (today the free-fly controller's). Call once at
+	 * startup, after the input actions are loaded. Until then, no action moves anything.
+	 * @param InputActions The game's input actions (only read here, not kept).
+	 */
+	void setInputActionTable(const InputActionTable& InputActions);
+
 	// - Per frame
 	/**
 	 * @brief One fixed simulation step, the things that HAVE to be consistent across frame rates: free-fly controllers,
@@ -286,6 +295,8 @@ private:
 	entt::entity m_ActiveCameraEntity{ entt::null };	///< See setActiveCameraEntity
 	bool m_HasWarnedAboutMissingActiveCamera{ false };	///< So a missing camera is warned about once
 	std::string m_LastWarnedHrtfModeName;				///< So a bad "audioHrtf" is warned about once, not every frame
+
+	Systems::FreeFlyInputActions m_FreeFlyInputActions;	///< See setInputActionTable
 
 	/// Starts at 0 and is incremented before each hierarchy pass, so the first pass is frame 1 and never matches the components' default of 0
 	std::uint64_t m_CurrentSimulationTickNumber{ 0 };

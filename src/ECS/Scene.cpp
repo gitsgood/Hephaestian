@@ -180,6 +180,11 @@ void Scene::setAudioEngine(Audio::AudioEngine& AudioEngineToUse)
 	m_AudioEngine = &AudioEngineToUse;
 }
 
+void Scene::setInputActionTable(const InputActionTable& InputActions)
+{
+	m_FreeFlyInputActions = Systems::resolveFreeFlyInputActions(InputActions);
+}
+
 void Scene::runSimulationTick(const PlayerInputCommand& LocalPlayerCommand, const HephaestianSettings& EngineSettings, float TickDurationInSeconds)
 {
 	// Remember where everything is BEFORE this tick moves it: previous = start of tick, current = end of tick
@@ -190,7 +195,7 @@ void Scene::runSimulationTick(const PlayerInputCommand& LocalPlayerCommand, cons
 	const Systems::CameraControlScheme ControlScheme = Systems::parseCameraControlSchemeName(ControlSchemeName).value_or(Systems::CameraControlScheme::WorldCoordinates);
 
 	// Order matters: everything that moves things goes first, then the hierarchy turns local transforms into world ones
-	Systems::updateFreeFlyMovementControllers(m_Registry, LocalPlayerCommand, ControlScheme, TickDurationInSeconds);
+	Systems::updateFreeFlyMovementControllers(m_Registry, LocalPlayerCommand, m_FreeFlyInputActions, ControlScheme, TickDurationInSeconds);
 	Systems::updateConstantRotations(m_Registry, TickDurationInSeconds);
 
 	++m_CurrentSimulationTickNumber;

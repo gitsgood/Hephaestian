@@ -168,7 +168,7 @@ struct CameraComponent
 struct FreeFlyMovementControllerComponent
 {
 	float m_MovementSpeedInUnitsPerSecond{ 3.0f };				///< Walking speed
-	float m_SprintMovementSpeedMultiplier{ 3.0f };				///< Speed times this while InputAction::Sprint is held
+	float m_SprintMovementSpeedMultiplier{ 3.0f };				///< Speed times this while the "sprint" action is held
 	float m_MouseLookSensitivityInRadiansPerPixel{ 0.0025f };	///< How far one pixel of mouse movement turns
 	float m_MaximumPitchAngleInRadians{ glm::radians(89.0f) };	///< Stops the camera flipping over when looking straight up or down
 	float m_RollSpeedInRadiansPerSecond{ glm::radians(90.0f) };	///< How fast we can tilt the view

@@ -73,6 +73,7 @@ add_subdirectory(external/audio_decoders)
 set(SOURCES
     src/main.cpp
     include/Hephaestian/Core/AssetPaths.h                       src/Core/AssetPaths.cpp
+    include/Hephaestian/Input/InputActionTable.h                src/Input/InputActionTable.cpp
     include/Hephaestian/Input/InputManager.h                    src/Input/InputManager.cpp
     include/Hephaestian/Input/KeyNames.h                        src/Input/KeyNames.cpp
     include/Hephaestian/Input/PlayerInputCommand.h

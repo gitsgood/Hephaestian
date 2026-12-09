@@ -64,7 +64,7 @@ struct HephaestianSettings
 
 	// - Input
 	/// The player's key bindings, only where they differ from the defaults: action name -> key name, like
-	/// { "sprint": "LeftControl" } (see getInputActionName and getKeyName). Removing an entry restores that action's default.
+	/// { "sprint": "LeftControl" } (see InputActions.json's "name" and getKeyName). Removing an entry restores that action's default.
 	std::map<std::string, std::string> m_KeyBindingsByActionName;
 
 	// - Audio: mute, focus muting and HRTF are the player's alone
