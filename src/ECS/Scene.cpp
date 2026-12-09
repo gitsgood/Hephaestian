@@ -14,6 +14,7 @@
 #include "Hephaestian/ECS/Systems/MovementSystems.h"
 #include "Hephaestian/ECS/Systems/CameraSystem.h"
 #include "Hephaestian/ECS/Systems/RenderSystem.h"
+#include "Hephaestian/ECS/Systems/ScriptSystems.h"
 #include "Hephaestian/ECS/Systems/SpriteSystems.h"
 #include "Hephaestian/ECS/Systems/AudioSystems.h"
 #include "Hephaestian/Settings/HephaestianSettings.h"
@@ -197,6 +198,10 @@ void Scene::runSimulationTick(const PlayerInputCommand& LocalPlayerCommand, cons
 	// Order matters: everything that moves things goes first, then the hierarchy turns local transforms into world ones
 	Systems::updateFreeFlyMovementControllers(m_Registry, LocalPlayerCommand, m_FreeFlyInputActions, ControlScheme, TickDurationInSeconds);
 	Systems::updateConstantRotations(m_Registry, TickDurationInSeconds);
+	if (m_Scripts != nullptr)
+	{
+		Systems::runEntityScripts(m_Registry, *m_Scripts);	// After the built-in movement, so a script sees (and can override) where it left things
+	}
 
 	++m_CurrentSimulationTickNumber;
 	Systems::updateWorldTransformsFromHierarchy(m_Registry, m_CurrentSimulationTickNumber);

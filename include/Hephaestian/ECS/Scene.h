@@ -34,6 +34,7 @@ namespace Hephaestian
 {
 
 namespace Assets { class AssetLibrary; }
+namespace Scripting { class ScriptLibrary; }
 struct HephaestianSettings;
 
 /**
@@ -232,10 +233,16 @@ public:
 	 */
 	void setComponentDescriptions(const ComponentDescriptionRegistry& ComponentDescriptionsToUse) noexcept { m_ComponentDescriptions = &ComponentDescriptionsToUse; }
 
+	/**
+	 * @brief Where entities' scripts (ScriptComponent) are loaded from. Until it's set, no script runs.
+	 * @param ScriptsToUse The game's scripts. Must outlive the scene.
+	 */
+	void setScriptLibrary(Scripting::ScriptLibrary& ScriptsToUse) noexcept { m_Scripts = &ScriptsToUse; }
+
 	// - Per frame
 	/**
 	 * @brief One fixed simulation step, the things that HAVE to be consistent across frame rates: free-fly controllers,
-	 * constant rotations, then the transform hierarchy.
+	 * constant rotations, entity scripts, then the transform hierarchy.
 	 *
 	 * Remembers every transform first (PreviousTransformComponent), so updatePresentation can draw between this tick and
 	 * the one before. The simulation sees no keyboard or mouse, only commands: from this machine's
@@ -307,6 +314,8 @@ private:
 	Systems::FreeFlyInputActions m_FreeFlyInputActions;	///< See setInputActionTable
 
 	const ComponentDescriptionRegistry* m_ComponentDescriptions{ nullptr };	///< See setComponentDescriptions
+
+	Scripting::ScriptLibrary* m_Scripts{ nullptr };	///< See setScriptLibrary
 
 	/// Starts at 0 and is incremented before each hierarchy pass, so the first pass is frame 1 and never matches the components' default of 0
 	std::uint64_t m_CurrentSimulationTickNumber{ 0 };

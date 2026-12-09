@@ -62,6 +62,11 @@ void registerEngineComponentDescriptions(ComponentDescriptionRegistry& Descripti
 		.addField(&AudioSourceComponent::m_ShouldLoop, "loop", "Loop", Editable | Saved)
 		.addField(&AudioSourceComponent::m_MinimumDistance, "minDistance", "Minimum distance", Editable | Saved, 0.1f)
 		.addField(&AudioSourceComponent::m_MaximumDistance, "maxDistance", "Maximum distance", Editable | Saved, 0.1f);
+
+	// Editing the path in the inspector applies on Enter (or clicking away), and the entity starts over with the new script
+	DescriptionRegistry.describeComponent<ScriptComponent>("script", "Script")
+		.addField(&ScriptComponent::m_ScriptAssetPath, "path", "Script file", Editable | Saved)
+		.loadAndSaveThroughDescription();
 }
 
 }

@@ -1,4 +1,4 @@
-//! Step D's test script: proves a Rust script loads, calls the engine, and hot reloads.
+//! A test script: says hello for each entity it starts on, and counts the ticks it runs.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -15,18 +15,21 @@ fn log(text: &str) {
     unsafe { host_log(text.as_ptr(), text.len() as u32) }
 }
 
-/// Lives in the script's own memory: a hot reload starts it over from 0 (state that must survive goes in components).
-static TICK_COUNT: AtomicU32 = AtomicU32::new(0);
+/// One copy of the script runs every entity using it, so this counts the ticks of all of them together. It lives in
+/// the script's own memory: a hot reload starts it over from 0 (state that must survive goes in components).
+static ON_TICK_CALL_COUNT: AtomicU32 = AtomicU32::new(0);
 
+/// Called once per entity, on the first tick it has this script.
 #[unsafe(export_name = "onStart")]
-pub extern "C" fn on_start() {
-    log("Hello from Rust!");
+pub extern "C" fn on_start(entity: u64) {
+    log(&format!("Hello from Rust, entity {entity:016x}!"));
 }
 
+/// Called every simulation tick, for each entity using this script.
 #[unsafe(export_name = "onTick")]
-pub extern "C" fn on_tick() {
-    let tick_count = TICK_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
-    if tick_count % 120 == 0 {
-        log(&format!("{tick_count} ticks so far"));
+pub extern "C" fn on_tick(_entity: u64) {
+    let call_count = ON_TICK_CALL_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
+    if call_count % 240 == 0 {
+        log(&format!("{call_count} onTick calls so far (every entity using this script)"));
     }
 }

@@ -96,14 +96,16 @@ set(SOURCES
     include/Hephaestian/ECS/Systems/MovementSystems.h           src/ECS/Systems/MovementSystems.cpp
     include/Hephaestian/ECS/Systems/CameraSystem.h              src/ECS/Systems/CameraSystem.cpp
     include/Hephaestian/ECS/Systems/RenderSystem.h              src/ECS/Systems/RenderSystem.cpp
+    include/Hephaestian/ECS/Systems/ScriptSystems.h             src/ECS/Systems/ScriptSystems.cpp
     include/Hephaestian/ECS/StableEntityIdentifier.h
     include/Hephaestian/ECS/Systems/SpriteSystems.h             src/ECS/Systems/SpriteSystems.cpp
     include/Hephaestian/ECS/Systems/AudioSystems.h              src/ECS/Systems/AudioSystems.cpp
-    include/Hephaestian/Audio/AudioEngine.h                      src/Audio/AudioEngine.cpp
-    include/Hephaestian/Audio/AudioDecoder.h                     src/Audio/AudioDecoder.cpp
+    include/Hephaestian/Audio/AudioEngine.h                     src/Audio/AudioEngine.cpp
+    include/Hephaestian/Audio/AudioDecoder.h                    src/Audio/AudioDecoder.cpp
     include/Hephaestian/Assets/ModelImporter.h                  src/Assets/ModelImporter.cpp
     include/Hephaestian/Settings/HephaestianSettings.h          src/Settings/HephaestianSettings.cpp
     include/Hephaestian/Settings/HephaestianSettingsManager.h   src/Settings/HephaestianSettingsManager.cpp
+    include/Hephaestian/Scripting/ScriptLibrary.h               src/Scripting/ScriptLibrary.cpp
     include/Hephaestian/Scripting/ScriptModule.h                src/Scripting/ScriptModule.cpp
     include/Hephaestian/Scripting/ScriptRuntime.h               src/Scripting/ScriptRuntime.cpp
     include/Hephaestian/UI/EntityInspectorWidget.h              src/UI/EntityInspectorWidget.cpp

@@ -24,6 +24,7 @@
 #include "Hephaestian/ECS/StableEntityIdentifier.h"
 
 namespace Hephaestian::Assets { struct SpriteSheet; }
+namespace Hephaestian::Scripting { class ScriptModule; }
 
 /**
  * @brief The ECS components: plain data, attached to entities in a Scene's registry.
@@ -260,6 +261,29 @@ struct AudioSourceComponent
  */
 struct AudioListenerComponent
 {
+};
+
+/**
+ * @brief Runs a script on this entity: its onStart once, then its onTick every simulation tick (Systems::runEntityScripts).
+ *
+ * Entities using the same script file share one loaded copy of it. What an entity needs to remember belongs in its
+ * components, not in the script's own variables: a hot reload starts the script's memory over, components stay.
+ */
+struct ScriptComponent
+{
+	std::string m_ScriptAssetPath;	///< Relative to the assets folder, like "Scripts/hello_rust.wasm" (.wasm, or .aot later)
+};
+
+/**
+ * @brief Run time only (never saved): which loaded script an entity's ScriptComponent points at, and how far it got.
+ * Added by the script system the first time it sees the entity.
+ */
+struct ScriptInstanceComponent
+{
+	Scripting::ScriptModule* m_Script{ nullptr };	///< From ScriptLibrary::getOrLoadScript (owned by the library), or nullptr for no script
+	std::string m_ScriptAssetPath;					///< The path m_Script was looked up for: when the ScriptComponent's path changes, the entity starts over
+	bool m_HasStarted{ false };						///< onStart ran (successfully)
+	std::uint32_t m_FailedInScriptVersion{ 0 };		///< The script version (ScriptModule::getLoadedVersion) that trapped on this entity: paused until a new version loads. 0 = never failed.
 };
 
 }

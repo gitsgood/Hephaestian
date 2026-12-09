@@ -128,11 +128,15 @@ void EntityInspectorWidget::drawFieldControl(const ComponentFieldDescription& Fi
 		break;
 	case ComponentFieldType::Text:
 	{
-		// ImGui edits a char buffer: copy in, and copy back only when it changed
+		// ImGui edits a char buffer: copy in, and copy back only when it changed. Live edit off: the change applies on
+		// Enter, Tab or clicking away, not on every key (a script path half typed would be looked up, a name sent over the network...)
 		std::string& FieldText = accessComponentField<std::string>(ComponentData, Field);
 		std::array<char, c_TextFieldBufferSize> TextBuffer{};
 		FieldText.copy(TextBuffer.data(), TextBuffer.size() - 1);
-		if (ImGui::InputText(FieldLabel, TextBuffer.data(), TextBuffer.size()))
+		ImGui::PushItemFlag(ImGuiItemFlags_LiveEditOnInputText, false);
+		const bool WasTextApplied = ImGui::InputText(FieldLabel, TextBuffer.data(), TextBuffer.size());
+		ImGui::PopItemFlag();
+		if (WasTextApplied)
 		{
 			FieldText = TextBuffer.data();
 		}
