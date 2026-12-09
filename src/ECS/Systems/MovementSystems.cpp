@@ -6,8 +6,9 @@
 
 #include <cmath>
 
-#include "Hephaestian/ECS/Components.h"
 #include <Vulkanised/Logger.h>
+
+#include "Hephaestian/ECS/Components.h"
 
 namespace Hephaestian::Systems
 {

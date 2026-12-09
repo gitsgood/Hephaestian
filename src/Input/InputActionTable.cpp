@@ -13,9 +13,9 @@
 
 #include "Hephaestian/Input/KeyNames.h"
 
- /**
-  * @brief How InputActions.json is laid out (only used while reading it).
-  */
+/**
+ * @brief How InputActions.json is laid out (only used while reading it).
+ */
 namespace Hephaestian::InputActionFile
 {
 

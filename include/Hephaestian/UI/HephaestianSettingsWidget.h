@@ -78,7 +78,7 @@ private:
 
 	const InputManager& m_Input;										///< For reading the key to bind
 	const PlayerInputCommandBuilder& m_LocalPlayerInputCommandBuilder;	///< The bindings in use
-	std::optional<InputActionIndex> m_ActionWaitingForKey;					///< Set while waiting for a key for this action
+	std::optional<InputActionIndex> m_ActionWaitingForKey;				///< Set while waiting for a key for this action
 
 	std::vector<std::filesystem::path> m_SceneFilePaths;	///< Found once, at startup
 
