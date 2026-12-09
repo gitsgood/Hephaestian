@@ -18,6 +18,8 @@
 #include "Hephaestian/ECS/ComponentDescription.h"
 #include "Hephaestian/ECS/EngineComponentDescriptions.h"
 #include "Hephaestian/ECS/Scene.h"
+#include "Hephaestian/Scripting/ScriptModule.h"
+#include "Hephaestian/Scripting/ScriptRuntime.h"
 #include "Hephaestian/Settings/HephaestianSettingsManager.h"
 #include "Hephaestian/UI/EntityInspectorWidget.h"
 #include "Hephaestian/UI/HephaestianSettingsWidget.h"
@@ -203,6 +205,21 @@ auto main(int ArgumentCount, char** Arguments) -> int
 
 	UI::EntityInspectorWidget EntityInspector(GameScene, ComponentDescriptions);
 
+	// --- SCRIPTING ---
+	// The WebAssembly runtime every script runs in: created before any script, destroyed after the last one
+	Scripting::ScriptRuntime GameScriptRuntime;
+
+	// TEMPORARY (Step D test, replaced by script components in Step E): one script, its onStart once, its onTick every tick.
+	// Debug builds read it from the repository (Core/AssetPaths.h), so rebuilding it there hot reloads it.
+	Scripting::ScriptModule HelloScript(GameScriptRuntime, resolveAssetPath("Scripts/hello_rust.wasm"));
+	if (HelloScript.load())
+	{
+		HelloScript.callExport("onStart");
+	}
+	// Scripts are checked for changes twice a second, not every frame (it asks the file system)
+	constexpr double c_ScriptReloadCheckIntervalInSeconds{ 0.5 };
+	double NextScriptReloadCheckTimeInSeconds{ 0.0 };
+
 	LOGH("Controls: left click to capture the mouse, Escape to release it, F12 for a screenshot. Movement keys are under Key bindings in the settings window.");
 
 	double LastFrameTimeInSeconds{ glfwGetTime() };
@@ -226,6 +243,17 @@ auto main(int ArgumentCount, char** Arguments) -> int
 		// Read every frame, so changing the tick rate in the settings (or the JSON) applies immediately
 		const double SimulationTickDurationInSeconds = SettingsManager.getCurrentSettings().getSimulationTickDurationInSeconds();
 		LastFrameTimeInSeconds = CurrentFrameTimeInSeconds;
+
+
+		// TEMPORARY (Step D): hot reload. A reloaded script starts over, so it gets its onStart again.
+		if (CurrentFrameTimeInSeconds >= NextScriptReloadCheckTimeInSeconds)
+		{
+			NextScriptReloadCheckTimeInSeconds = CurrentFrameTimeInSeconds + c_ScriptReloadCheckIntervalInSeconds;
+			if (HelloScript.reloadIfFileChanged())
+			{
+				HelloScript.callExport("onStart");
+			}
+		}
 
 		// 1. UI (built first, so ImGui already knows this frame whether the mouse is over one of its windows)
 		renderer.beginImGuiFrame();
@@ -297,6 +325,7 @@ auto main(int ArgumentCount, char** Arguments) -> int
 		{
 			const PlayerInputCommand LocalPlayerCommand = LocalPlayerInputCommandBuilder.buildCommandForTick(GameScene.getCurrentSimulationTickNumber() + 1);
 			GameScene.runSimulationTick(LocalPlayerCommand, SettingsManager.getCurrentSettings(), static_cast<float>(SimulationTickDurationInSeconds));
+			HelloScript.callExport("onTick");	// TEMPORARY (Step D)
 			SimulationTimeAccumulatorInSeconds -= SimulationTickDurationInSeconds;
 			++SimulationTicksThisFrame;
 		}

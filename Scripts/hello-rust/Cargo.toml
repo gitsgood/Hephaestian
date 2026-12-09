@@ -1,0 +1,15 @@
+# A test script for the engine's WebAssembly runtime (Step D). Build it with:
+#   cargo build --release --target wasm32-unknown-unknown
+# then copy target/wasm32-unknown-unknown/release/hello_rust.wasm to assets/Scripts/HelloRust.wasm.
+[package]
+name = "hello_rust"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]	# A .wasm with exported functions, no main()
+
+[profile.release]
+opt-level = "s"		# Small: less to load, and the AOT compiler makes it fast anyway
+lto = true
+panic = "abort"		# A panic becomes a WebAssembly trap: the engine logs it, the script keeps running

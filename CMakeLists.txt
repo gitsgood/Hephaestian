@@ -69,6 +69,13 @@ endif()
 # - Decoders (MP3, WAV, FLAC, Ogg Vorbis): OpenAL only plays raw samples
 add_subdirectory(external/audio_decoders)
 
+
+# SCRIPTING
+# - WAMR 2.4.6 (WebAssembly Micro Runtime, github.com/bytecodealliance/wasm-micro-runtime), Apache 2.0 with LLVM exceptions.
+#   Runs scripts compiled to WebAssembly: interpreted while developing (hot reload), compiled ahead of time for shipping.
+#   external/wamr/CMakeLists.txt is ours: it picks what gets built.
+add_subdirectory(external/wamr)
+
 # Set source files...
 set(SOURCES
     src/main.cpp
@@ -98,6 +105,8 @@ set(SOURCES
     include/Hephaestian/Assets/ModelImporter.h                  src/Assets/ModelImporter.cpp
     include/Hephaestian/Settings/HephaestianSettings.h          src/Settings/HephaestianSettings.cpp
     include/Hephaestian/Settings/HephaestianSettingsManager.h   src/Settings/HephaestianSettingsManager.cpp
+    include/Hephaestian/Scripting/ScriptModule.h                src/Scripting/ScriptModule.cpp
+    include/Hephaestian/Scripting/ScriptRuntime.h               src/Scripting/ScriptRuntime.cpp
     include/Hephaestian/UI/EntityInspectorWidget.h              src/UI/EntityInspectorWidget.cpp
     include/Hephaestian/UI/HephaestianSettingsWidget.h          src/UI/HephaestianSettingsWidget.cpp
 )
@@ -172,6 +181,7 @@ set(LIB_LIST
     ufbx::ufbx # OBJ/FBX importing
     OpenAL::OpenAL # Audio (a DLL, see above)
     audio_decoders # MP3/WAV/FLAC/Ogg decoding
+    wamr # Scripting: the WebAssembly runtime
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE ${LIB_LIST})
