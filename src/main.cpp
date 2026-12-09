@@ -168,8 +168,14 @@ auto main(int ArgumentCount, char** Arguments) -> int
 	// --- SCENE ---
 	// Every model, texture, primitive, sprite sheet and sound is loaded once and shared by whichever scenes use it
 	Assets::AssetLibrary AssetLibrary(renderer, GameAudioEngine);
+
+	// What every component looks like as data (the inspector now, scene files, the network and scripts later)
+	ComponentDescriptionRegistry ComponentDescriptions;
+	registerEngineComponentDescriptions(ComponentDescriptions);
+
 	Scene GameScene;
 	GameScene.setAudioEngine(GameAudioEngine);
+	GameScene.setComponentDescriptions(ComponentDescriptions);
 	// Debug builds read it from the repository's assets folder (Core/AssetPaths.h), so edits there need no rebuild
 	const std::filesystem::path StartupSceneFilePath = getGameAssetsDirectory()
 		/ StartupSceneFromCommandLine.value_or(SettingsManager.getCurrentSettings().m_StartupSceneRelativePath);
@@ -195,9 +201,6 @@ auto main(int ArgumentCount, char** Arguments) -> int
 
 	UI::HephaestianSettingsWidget SettingsWidget(SettingsManager, GameScene, AssetLibrary, renderer, Input, LocalPlayerInputCommandBuilder);
 
-	// What every component looks like as data (the inspector now, scene files, the network and scripts later)
-	ComponentDescriptionRegistry ComponentDescriptions;
-	registerEngineComponentDescriptions(ComponentDescriptions);
 	UI::EntityInspectorWidget EntityInspector(GameScene, ComponentDescriptions);
 
 	LOGH("Controls: left click to capture the mouse, Escape to release it, F12 for a screenshot. Movement keys are under Key bindings in the settings window.");

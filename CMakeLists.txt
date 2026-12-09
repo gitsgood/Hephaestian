@@ -80,6 +80,7 @@ set(SOURCES
     include/Hephaestian/Input/PlayerInputCommandBuilder.h       src/Input/PlayerInputCommandBuilder.cpp
     include/Hephaestian/ECS/Components.h
     include/Hephaestian/ECS/ComponentDescription.h              src/ECS/ComponentDescription.cpp
+    include/Hephaestian/ECS/ComponentSerialization.h            src/ECS/ComponentSerialization.cpp
     include/Hephaestian/ECS/EngineComponentDescriptions.h       src/ECS/EngineComponentDescriptions.cpp
     include/Hephaestian/ECS/Scene.h                             src/ECS/Scene.cpp
     include/Hephaestian/ECS/SceneFile.h                         src/ECS/SceneSerialization.cpp

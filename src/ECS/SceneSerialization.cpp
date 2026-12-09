@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
+#include <fstream>
 #include <string>
 #include <utility>
 
@@ -18,6 +20,7 @@
 #include "Hephaestian/Assets/AssetLibrary.h"
 #include "Hephaestian/Core/HashMap.h"
 #include "Hephaestian/ECS/Components.h"
+#include "Hephaestian/ECS/ComponentSerialization.h"
 #include "Hephaestian/ECS/StableEntityIdentifier.h"
 #include "Hephaestian/ECS/Systems/SpriteSystems.h"
 #include "Hephaestian/Settings/HephaestianSettings.h"
@@ -278,24 +281,18 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 			SerializationRecord.m_TextureAssetName = EntityDescription.m_TextureAssetName.value();	// Kept for saving, even if there's nothing to put it on
 		}
 
-		// Optional component blocks
-		if (EntityDescription.m_Camera.has_value())
+		// Every other block is a component loaded through its description ("camera", "freeFlyController",
+		// "constantRotation", later script components): no code per component here
+		for (const auto& [ComponentName, ComponentBlock] : EntityDescription.m_DescribedComponentBlocksByName)
 		{
-			const SceneFile::SceneFileCameraBlock& CameraDescription = EntityDescription.m_Camera.value();
-			m_Registry.emplace<Components::CameraComponent>(NewEntity, CameraDescription.m_VerticalFieldOfViewInDegrees, CameraDescription.m_NearClippingPlaneDistance, CameraDescription.m_FarClippingPlaneDistance);
-		}
-		if (EntityDescription.m_FreeFlyController.has_value())
-		{
-			const SceneFile::SceneFileFreeFlyControllerBlock& ControllerDescription = EntityDescription.m_FreeFlyController.value();
-			Components::FreeFlyMovementControllerComponent& NewController = m_Registry.emplace<Components::FreeFlyMovementControllerComponent>(NewEntity);
-			NewController.m_MovementSpeedInUnitsPerSecond = ControllerDescription.m_MovementSpeedInUnitsPerSecond;
-			NewController.m_SprintMovementSpeedMultiplier = ControllerDescription.m_SprintMovementSpeedMultiplier;
-			NewController.m_MouseLookSensitivityInRadiansPerPixel = ControllerDescription.m_MouseLookSensitivityInRadiansPerPixel;
-		}
-		if (EntityDescription.m_ConstantRotation.has_value())
-		{
-			const SceneFile::SceneFileConstantRotationBlock& RotationDescription = EntityDescription.m_ConstantRotation.value();
-			m_Registry.emplace<Components::ConstantRotationComponent>(NewEntity, convertArrayToVector(RotationDescription.m_RotationAxis), RotationDescription.m_RotationSpeedInDegreesPerSecond);
+			const ComponentDescription* Description = m_ComponentDescriptions != nullptr ? m_ComponentDescriptions->findDescription(ComponentName) : nullptr;
+			if (Description == nullptr || !Description->m_IsLoadedAndSavedByDescription)
+			{
+				LOGW("Scene {}: entity '{}' has an unknown block \"{}\", ignored.", SceneFilePath.filename().string(), SceneIdentifier, ComponentName);
+				continue;
+			}
+			void* NewComponentData = Description->m_AddComponent(m_Registry, NewEntity);
+			readComponentFieldsFromJson(*Description, ComponentBlock, NewComponentData, std::format("Scene {}: entity '{}'", SceneFilePath.filename().string(), SceneIdentifier));
 		}
 
 		// Sprite (and its animation), drawing a sheet from the asset table
@@ -435,7 +432,7 @@ bool Scene::loadFromJsonFile(const std::filesystem::path& SceneFilePath, Assets:
 		for (const SceneFile::SceneFileEntity& EntityDescription : LoadedSceneFile.m_Entities)
 		{
 			const auto FoundEntity = EntitiesBySceneIdentifier.find(EntityDescription.m_SceneIdentifier);
-			if (EntityDescription.m_Camera.has_value() && FoundEntity != EntitiesBySceneIdentifier.end() && setActiveCameraEntity(FoundEntity->second))
+			if (FoundEntity != EntitiesBySceneIdentifier.end() && m_Registry.all_of<Components::CameraComponent>(FoundEntity->second) && setActiveCameraEntity(FoundEntity->second))
 			{
 				break;
 			}
@@ -615,17 +612,20 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 			EntityDescription.m_AudioListener = SceneFile::SceneFileAudioListenerBlock{};
 		}
 
-		if (const auto* Camera = m_Registry.try_get<Components::CameraComponent>(CurrentEntity))
+		// Every component saved through its description, in a block named after it
+		if (m_ComponentDescriptions != nullptr)
 		{
-			EntityDescription.m_Camera = SceneFile::SceneFileCameraBlock{ Camera->m_VerticalFieldOfViewInDegrees, Camera->m_NearClippingPlaneDistance, Camera->m_FarClippingPlaneDistance };
-		}
-		if (const auto* Controller = m_Registry.try_get<Components::FreeFlyMovementControllerComponent>(CurrentEntity))
-		{
-			EntityDescription.m_FreeFlyController = SceneFile::SceneFileFreeFlyControllerBlock{ Controller->m_MovementSpeedInUnitsPerSecond, Controller->m_SprintMovementSpeedMultiplier, Controller->m_MouseLookSensitivityInRadiansPerPixel };
-		}
-		if (const auto* ConstantRotation = m_Registry.try_get<Components::ConstantRotationComponent>(CurrentEntity))
-		{
-			EntityDescription.m_ConstantRotation = SceneFile::SceneFileConstantRotationBlock{ convertVectorToArrayForSceneFile(ConstantRotation->m_RotationAxis), ConstantRotation->m_RotationSpeedInDegreesPerSecond };
+			for (const std::unique_ptr<ComponentDescription>& Description : m_ComponentDescriptions->getDescriptions())
+			{
+				if (!Description->m_IsLoadedAndSavedByDescription)
+				{
+					continue;
+				}
+				if (const void* ComponentData = Description->m_TryGetConstComponent(m_Registry, CurrentEntity); ComponentData != nullptr)
+				{
+					EntityDescription.m_DescribedComponentBlocksByName[Description->m_ComponentName] = writeComponentFieldsToJson(*Description, ComponentData);
+				}
+			}
 		}
 
 		SceneFileToWrite.m_Entities.push_back(std::move(EntityDescription));
@@ -638,11 +638,23 @@ bool Scene::saveToJsonFile(const std::filesystem::path& SceneFilePath) const
 
 	std::error_code DirectoryCreationError;
 	std::filesystem::create_directories(SceneFilePath.parent_path(), DirectoryCreationError);
-	std::string SceneFileBuffer;
-	const glz::error_ctx SceneFileWriteError = glz::write_file_json<glz::opts{ .prettify = true }>(SceneFileToWrite, SceneFilePath.string(), SceneFileBuffer);
-	if (SceneFileWriteError)
+	// Compact first, then prettified as a whole: glaze's prettify, while writing, misses the line break before the
+	// blocks from m_DescribedComponentBlocksByName (it writes `],"camera": {`). Prettifying afterwards formats every
+	// key the same way, wherever it came from.
+	std::string CompactSceneFileText;
+	if (const glz::error_ctx SceneFileWriteError = glz::write_json(SceneFileToWrite, CompactSceneFileText))
 	{
-		LOGE("Couldn't save scene {}: {}", SceneFilePath.string(), glz::format_error(SceneFileWriteError, SceneFileBuffer));
+		LOGE("Couldn't save scene {}: {}", SceneFilePath.string(), glz::format_error(SceneFileWriteError, CompactSceneFileText));
+		return false;
+	}
+	const std::string PrettySceneFileText = glz::prettify_json(CompactSceneFileText);
+
+	// Binary, so "\n" stays "\n" (like before: git turns it into CRLF in the working copy)
+	std::ofstream SceneFileStream(SceneFilePath, std::ios::binary | std::ios::trunc);
+	SceneFileStream << PrettySceneFileText;
+	if (!SceneFileStream)
+	{
+		LOGE("Couldn't save scene {}: the file couldn't be written.", SceneFilePath.string());
 		return false;
 	}
 	LOG("Saved scene to {}", SceneFilePath.string());

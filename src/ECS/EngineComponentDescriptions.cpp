@@ -25,18 +25,21 @@ void registerEngineComponentDescriptions(ComponentDescriptionRegistry& Descripti
 	DescriptionRegistry.describeComponent<CameraComponent>("camera", "Camera")
 		.addField(&CameraComponent::m_VerticalFieldOfViewInDegrees, "verticalFieldOfViewInDegrees", "Vertical field of view", Editable | Saved, 0.1f)
 		.addField(&CameraComponent::m_NearClippingPlaneDistance, "nearClippingPlane", "Near clipping plane", Editable | Saved, 0.001f)
-		.addField(&CameraComponent::m_FarClippingPlaneDistance, "farClippingPlane", "Far clipping plane", Editable | Saved, 1.0f);
+		.addField(&CameraComponent::m_FarClippingPlaneDistance, "farClippingPlane", "Far clipping plane", Editable | Saved, 1.0f)
+		.loadAndSaveThroughDescription();
 
 	// "Only look while captured" isn't in scene files, so it isn't Saved: the flags must say what's true
 	DescriptionRegistry.describeComponent<FreeFlyMovementControllerComponent>("freeFlyController", "Free-fly controller")
 		.addField(&FreeFlyMovementControllerComponent::m_MovementSpeedInUnitsPerSecond, "movementSpeed", "Movement speed", Editable | Saved, 0.05f)
 		.addField(&FreeFlyMovementControllerComponent::m_SprintMovementSpeedMultiplier, "sprintMultiplier", "Sprint multiplier", Editable | Saved, 0.05f)
 		.addField(&FreeFlyMovementControllerComponent::m_MouseLookSensitivityInRadiansPerPixel, "mouseSensitivity", "Mouse sensitivity", Editable | Saved, 0.0001f)
-		.addField(&FreeFlyMovementControllerComponent::m_OnlyLookAroundWhileMouseCursorIsCaptured, "onlyLookWhileCaptured", "Only look while captured", Editable);
+		.addField(&FreeFlyMovementControllerComponent::m_OnlyLookAroundWhileMouseCursorIsCaptured, "onlyLookWhileCaptured", "Only look while captured", Editable)
+		.loadAndSaveThroughDescription();
 
 	DescriptionRegistry.describeComponent<ConstantRotationComponent>("constantRotation", "Constant rotation")
 		.addField(&ConstantRotationComponent::m_RotationAxis, "axis", "Axis", Editable | Saved, 0.01f)
-		.addField(&ConstantRotationComponent::m_RotationSpeedInDegreesPerSecond, "degreesPerSecond", "Degrees per second", Editable | Saved, 1.0f);
+		.addField(&ConstantRotationComponent::m_RotationSpeedInDegreesPerSecond, "degreesPerSecond", "Degrees per second", Editable | Saved, 1.0f)
+		.loadAndSaveThroughDescription();
 
 	DescriptionRegistry.describeComponent<SpriteRendererComponent>("sprite", "Sprite")
 		.addField(&SpriteRendererComponent::m_FrameIndex, "frame", "Frame", Editable | Saved | Replicated, 0.1f)

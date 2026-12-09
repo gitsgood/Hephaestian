@@ -110,6 +110,13 @@ struct ComponentDescription
 
 	/// The entity's component, or nullptr if it has none (no C++ type needed by the caller)
 	void* (*m_TryGetComponent)(entt::registry& Registry, entt::entity Entity) { nullptr };
+	/// The same, for reading only (saving a scene, later sending a snapshot)
+	const void* (*m_TryGetConstComponent)(const entt::registry& Registry, entt::entity Entity) { nullptr };
+	/// Gives the entity the component at its default values, or returns the one it already has
+	void* (*m_AddComponent)(entt::registry& Registry, entt::entity Entity) { nullptr };
+	/// Scene files read and write its Saved fields generically, in a block named m_ComponentName. False while its saving
+	/// is still hand-written (SceneSerialization.cpp), as for components holding asset references.
+	bool m_IsLoadedAndSavedByDescription{ false };
 };
 
 /**
@@ -122,6 +129,18 @@ template <typename FieldValueType>
 [[nodiscard]] FieldValueType& accessComponentField(void* ComponentData, const ComponentFieldDescription& Field)
 {
 	return *reinterpret_cast<FieldValueType*>(static_cast<std::byte*>(ComponentData) + Field.m_ByteOffset);
+}
+
+/**
+ * @brief A described field inside a component, read-only.
+ * @param ComponentData The component (from ComponentDescription::m_TryGetConstComponent).
+ * @param Field The field. Its m_FieldType must match FieldValueType.
+ * @return The field.
+ */
+template <typename FieldValueType>
+[[nodiscard]] const FieldValueType& accessComponentField(const void* ComponentData, const ComponentFieldDescription& Field)
+{
+	return *reinterpret_cast<const FieldValueType*>(static_cast<const std::byte*>(ComponentData) + Field.m_ByteOffset);
 }
 
 /**
@@ -167,6 +186,17 @@ public:
 	ComponentDescriptionBuilder& addColourField(glm::vec3 ComponentType::* FieldMember, std::string_view FieldName, std::string_view DisplayName, ComponentFieldFlags Flags)
 	{
 		return addFieldOfType(calculateFieldByteOffset(FieldMember), ComponentFieldType::Colour, FieldName, DisplayName, Flags, 0.01f);
+	}
+
+	/**
+	 * @brief Scene files read and write this component through its description (its Saved fields, in a block named
+	 * after the component). Only for components whose saved data is entirely described fields.
+	 * @return This builder.
+	 */
+	ComponentDescriptionBuilder& loadAndSaveThroughDescription()
+	{
+		m_Description.m_IsLoadedAndSavedByDescription = true;
+		return *this;
 	}
 
 private:
@@ -226,6 +256,14 @@ public:
 		NewDescription->m_TryGetComponent = [](entt::registry& Registry, entt::entity Entity) -> void*
 			{
 				return Registry.try_get<ComponentType>(Entity);
+			};
+		NewDescription->m_TryGetConstComponent = [](const entt::registry& Registry, entt::entity Entity) -> const void*
+			{
+				return Registry.try_get<ComponentType>(Entity);
+			};
+		NewDescription->m_AddComponent = [](entt::registry& Registry, entt::entity Entity) -> void*
+			{
+				return &Registry.get_or_emplace<ComponentType>(Entity);
 			};
 		return ComponentDescriptionBuilder<ComponentType>(addDescription(std::move(NewDescription)));
 	}

@@ -20,6 +20,7 @@
 
 #include "Hephaestian/Audio/AudioEngine.h"
 #include "Hephaestian/Core/HashMap.h"
+#include "Hephaestian/ECS/ComponentDescription.h"
 #include "Hephaestian/ECS/SceneFile.h"
 #include "Hephaestian/ECS/StableEntityIdentifier.h"
 #include "Hephaestian/ECS/Systems/MovementSystems.h"
@@ -224,6 +225,13 @@ public:
 	 */
 	void setInputActionTable(const InputActionTable& InputActions);
 
+	/**
+	 * @brief Which components scene files can hold beyond the hand-written ones (see
+	 * ComponentDescription::m_IsLoadedAndSavedByDescription). Call before loading a scene.
+	 * @param ComponentDescriptionsToUse The descriptions. Must outlive the scene.
+	 */
+	void setComponentDescriptions(const ComponentDescriptionRegistry& ComponentDescriptionsToUse) noexcept { m_ComponentDescriptions = &ComponentDescriptionsToUse; }
+
 	// - Per frame
 	/**
 	 * @brief One fixed simulation step, the things that HAVE to be consistent across frame rates: free-fly controllers,
@@ -297,6 +305,8 @@ private:
 	std::string m_LastWarnedHrtfModeName;				///< So a bad "audioHrtf" is warned about once, not every frame
 
 	Systems::FreeFlyInputActions m_FreeFlyInputActions;	///< See setInputActionTable
+
+	const ComponentDescriptionRegistry* m_ComponentDescriptions{ nullptr };	///< See setComponentDescriptions
 
 	/// Starts at 0 and is incremented before each hierarchy pass, so the first pass is frame 1 and never matches the components' default of 0
 	std::uint64_t m_CurrentSimulationTickNumber{ 0 };

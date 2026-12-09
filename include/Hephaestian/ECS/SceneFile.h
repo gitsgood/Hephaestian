@@ -34,7 +34,7 @@
  * }
  * @endcode
  *
- * Every block and field is optional (missing ones keep the defaults below), and unknown keys are ignored.
+ * Every block and field is optional (missing ones keep the defaults below), and an unknown block or field is skipped with a warning.
  * Each member's JSON key is given first in its description.
  */
 #ifndef HEPHAESTIAN_SCENEFILE_H
@@ -166,13 +166,14 @@ struct SceneFileEntity
 	std::optional<std::string> m_TextureAssetName;		///< "texture": replaces the model's own textures
 	std::optional<bool> m_IsVisible;					///< "visible"
 
-	std::optional<SceneFileCameraBlock> m_Camera;						///< "camera"
-	std::optional<SceneFileFreeFlyControllerBlock> m_FreeFlyController;	///< "freeFlyController"
-	std::optional<SceneFileConstantRotationBlock> m_ConstantRotation;	///< "constantRotation"
 	std::optional<SceneFileSpriteBlock> m_Sprite;						///< "sprite"
 	std::optional<SceneFileSpriteAnimationBlock> m_SpriteAnimation;		///< "spriteAnimation"
 	std::optional<SceneFileAudioBlock> m_Audio;							///< "audio"
 	std::optional<SceneFileAudioListenerBlock> m_AudioListener;			///< "audioListener"
+
+	/// Every other block, by name: the components loaded and saved through their descriptions ("camera",
+	/// "freeFlyController", "constantRotation", later script components). Also catches typos, which the loader warns about.
+	std::map<std::string, glz::generic> m_DescribedComponentBlocksByName;
 };
 
 /**
@@ -203,35 +204,6 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileAssetTable>
 		"textures", &T::m_TexturePathsByName,
 		"spriteSheets", &T::m_SpriteSheetPathsByName,
 		"sounds", &T::m_SoundPathsByName);
-};
-
-template <>
-struct glz::meta<Hephaestian::SceneFile::SceneFileCameraBlock>
-{
-	using T = Hephaestian::SceneFile::SceneFileCameraBlock;
-	static constexpr auto value = glz::object(
-		"verticalFieldOfViewInDegrees", &T::m_VerticalFieldOfViewInDegrees,
-		"nearClippingPlane", &T::m_NearClippingPlaneDistance,
-		"farClippingPlane", &T::m_FarClippingPlaneDistance);
-};
-
-template <>
-struct glz::meta<Hephaestian::SceneFile::SceneFileFreeFlyControllerBlock>
-{
-	using T = Hephaestian::SceneFile::SceneFileFreeFlyControllerBlock;
-	static constexpr auto value = glz::object(
-		"movementSpeed", &T::m_MovementSpeedInUnitsPerSecond,
-		"sprintMultiplier", &T::m_SprintMovementSpeedMultiplier,
-		"mouseSensitivity", &T::m_MouseLookSensitivityInRadiansPerPixel);
-};
-
-template <>
-struct glz::meta<Hephaestian::SceneFile::SceneFileConstantRotationBlock>
-{
-	using T = Hephaestian::SceneFile::SceneFileConstantRotationBlock;
-	static constexpr auto value = glz::object(
-		"axis", &T::m_RotationAxis,
-		"degreesPerSecond", &T::m_RotationSpeedInDegreesPerSecond);
 };
 
 template <>
@@ -295,13 +267,13 @@ struct glz::meta<Hephaestian::SceneFile::SceneFileEntity>
 		"primitive", &T::m_PrimitiveShapeName,
 		"texture", &T::m_TextureAssetName,
 		"visible", &T::m_IsVisible,
-		"camera", &T::m_Camera,
-		"freeFlyController", &T::m_FreeFlyController,
-		"constantRotation", &T::m_ConstantRotation,
 		"sprite", &T::m_Sprite,
 		"spriteAnimation", &T::m_SpriteAnimation,
 		"audio", &T::m_Audio,
 		"audioListener", &T::m_AudioListener);
+	// Keys not listed above go into (and come back out of) the map, instead of being skipped
+	static constexpr auto unknown_read = &T::m_DescribedComponentBlocksByName;
+	static constexpr auto unknown_write = &T::m_DescribedComponentBlocksByName;
 };
 
 template <>
