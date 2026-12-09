@@ -38,37 +38,37 @@ namespace
 
 }
 
-	ScriptRuntime::ScriptRuntime()
+ScriptRuntime::ScriptRuntime()
+{
+	// Scripts' memory comes from the normal heap (malloc/free), no fixed size pool to outgrow
+	RuntimeInitArgs RuntimeInitialisationArguments{};
+	RuntimeInitialisationArguments.mem_alloc_type = Alloc_With_System_Allocator;
+	if (!wasm_runtime_full_init(&RuntimeInitialisationArguments))
 	{
-		// Scripts' memory comes from the normal heap (malloc/free), no fixed size pool to outgrow
-		RuntimeInitArgs RuntimeInitialisationArguments{};
-		RuntimeInitialisationArguments.mem_alloc_type = Alloc_With_System_Allocator;
-		if (!wasm_runtime_full_init(&RuntimeInitialisationArguments))
-		{
-			LOGE("Scripting: the WebAssembly runtime couldn't start, scripts won't run.");
-			return;
-		}
-		m_IsInitialised = true;
-
-		// WAMR keeps a pointer to this array (and may sort it), so it lives as long as the program: static, and not const.
-		// Must be registered before any script is loaded: imports are resolved when a module loads.
-		static NativeSymbol HostFunctions[] = {
-			{ "log", reinterpret_cast<void*>(&hostLog), "(*~)", nullptr },
-		};
-		if (!wasm_runtime_register_natives("hephaestian", HostFunctions, static_cast<std::uint32_t>(std::size(HostFunctions))))
-		{
-			LOGE("Scripting: the host functions couldn't be registered, scripts won't run.");
-			wasm_runtime_destroy();
-			m_IsInitialised = false;
-		}
+		LOGE("Scripting: the WebAssembly runtime couldn't start, scripts won't run.");
+		return;
 	}
+	m_IsInitialised = true;
 
-	ScriptRuntime::~ScriptRuntime()
+	// WAMR keeps a pointer to this array (and may sort it), so it lives as long as the program: static, and not const.
+	// Must be registered before any script is loaded: imports are resolved when a module loads.
+	static NativeSymbol HostFunctions[] = {
+		{ "log", reinterpret_cast<void*>(&hostLog), "(*~)", nullptr },
+	};
+	if (!wasm_runtime_register_natives("hephaestian", HostFunctions, static_cast<std::uint32_t>(std::size(HostFunctions))))
 	{
-		if (m_IsInitialised)
-		{
-			wasm_runtime_destroy();
-		}
+		LOGE("Scripting: the host functions couldn't be registered, scripts won't run.");
+		wasm_runtime_destroy();
+		m_IsInitialised = false;
 	}
+}
+
+ScriptRuntime::~ScriptRuntime()
+{
+	if (m_IsInitialised)
+	{
+		wasm_runtime_destroy();
+	}
+}
 
 }

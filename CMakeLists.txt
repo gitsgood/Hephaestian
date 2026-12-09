@@ -69,7 +69,6 @@ endif()
 # - Decoders (MP3, WAV, FLAC, Ogg Vorbis): OpenAL only plays raw samples
 add_subdirectory(external/audio_decoders)
 
-
 # SCRIPTING
 # - WAMR 2.4.6 (WebAssembly Micro Runtime, github.com/bytecodealliance/wasm-micro-runtime), Apache 2.0 with LLVM exceptions.
 #   Runs scripts compiled to WebAssembly: interpreted while developing (hot reload), compiled ahead of time for shipping.
